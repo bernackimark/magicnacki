@@ -244,7 +244,7 @@ MAP: dict[str, list[EffSpec]] = {
     'cosmic-horror': [GenTrig(On(UpkeepEvent).where(EC().is_your_turn()).
                               then(PayManaOr('3BBB', Do(Destroy(CF.self()), DealDamage(7, CF.owner())))))],
     'counterspell': [Spell(CounterSpell(), CF.spells())],
-    'crevasse': [Static(WalkRuleRemoved(KW.ISLANDWALK))],
+    'crevasse': [Static(WalkRuleRemoved(KW.MOUNTAINWALK))],
     'creature-bond': [Triggered(CreatureBond())],
     'crimson-manticore': [Activated('RT', DealDamage(1), CF.combatants())],
     'crumble': [Spell(Crumble(), CF.artifacts())],
