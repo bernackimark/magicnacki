@@ -210,7 +210,7 @@ MAP: dict[str, list[EffSpec]] = {
                      [GenTrig(On(TapCardEvent).where(EC().card_is_source()).then(DealDamage(1)).t(ET.s_owner()))],
     'city-of-shadows': [Activated('T', AddCounter(STORAGE), extra_costs=[SacCardCost(CF.your_creatures())]),
                         Activated('T', CityOfShadowsAddMana(), is_mana_ability=True)],
-    'clay-statue': [Activated('2', Regenerate(), CF.self())],
+    'clay-statue': [Activated('2', Regenerate(CF.self()))],
     'cleanse': [Spell(DestroyAll(CF.black_creatures()))],
     'cleansing': [Spell(Cleansing())],
     'clergy-of-the-holy-nimbus': [Static(RegenerateSelf()), Activated('1', PreventRegenerationEOT(), CF.self(),
@@ -226,7 +226,7 @@ MAP: dict[str, list[EffSpec]] = {
     'clone': [Spell(Copy(CF.creatures()))],
     'coal-golem': [Activated('3', AddMana('R', 3), CF.owner(), is_mana_ability=True,
                              extra_costs=[SacSelfCost()])],
-    'cockatrice': [GenTrig(On(CombatEndEvent).where(EC().self_is_combatant()).
+    'cockatrice': [GenTrig(On(CombatEndEvent, expires='PERPETUAL').
                            then(DestroySelfCombatants(filter_func=CF.non_wall_creatures())))],
     'cocoon': [Spell(Do(TapCards(), AddCounter(PUPA, 3, CF.self())), CF.your_creatures()), Static(CocoonUpkeep()),
                GenTrig(On(CanUntapAtUntapQueryEvent).
@@ -285,7 +285,7 @@ MAP: dict[str, list[EffSpec]] = {
                Activated('T', DealDamage(1), CF.attackers(), allowed_phases=[Phase.COMBAT_END])],
     'desert-twister': [Spell(Destroy(), CF.permanents())],
     'detonate': [Spell(Detonate(), CF.artifacts())],
-    'diabolic-machine': [Activated('3', Regenerate(), CF.self())],
+    'diabolic-machine': [Activated('3', Regenerate(CF.self()))],
     'diamond-valley': [Activated('T', DiamondValley(), extra_costs=[SacCardCost(CF.your_creatures())])],
     'dingus-egg': [GenTrig(On(ZoneChangeEvent).where(EC().from_board().to_gy().card_is_land()).
                            then(DealDamage(2, ET.event_card_owner())))],
@@ -304,8 +304,8 @@ MAP: dict[str, list[EffSpec]] = {
                   [Activated('', SetColor(''.join(combo)), CF.host(), max_activations_per_turn=1, text=f'{{{combo}}}')
                    for r in range(1, len(COLOR_LETTERS) + 1) for combo in combinations(COLOR_LETTERS, r)],
     'drop-of-honey': [Triggered(DropOfHoney())],
-    'drowned': [Activated('B', Regenerate(), CF.self())],
-    'drudge-skeletons': [Activated('B', Regenerate(), CF.self())],
+    'drowned': [Activated('B', Regenerate(CF.self()))],
+    'drudge-skeletons': [Activated('B', Regenerate(CF.self()))],
     'dust-to-dust': [Spell(Exile(), TargetSpec(CF.artifacts(), 2, 2))],
     'dwarven-demolition-team': [Activated('T', Destroy(), CF.walls())],
     'dwarven-song': [Spell(SetColor('R', 'EOT'), TargetSpec(CF.creatures(), 1, None))],

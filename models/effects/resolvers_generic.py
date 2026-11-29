@@ -463,7 +463,10 @@ class MayPayMana(Resolver):
         self.mana_cost = mana_cost
         self.effect = effect
 
-    def resolve(self, gs, source, t=None, context=None):
+    def resolve(self, gs: GameState, source: GameCard, t=None, context=None):
+        # It is assumed that the in-scope player is the owner of the source
+        if not gs.mana_pools[source.owner_id].can_pay(self.mana_cost):
+            return
         options = [CO(f'Pay {{{self.mana_cost}}}', lambda: self._pay_and_resolve(gs, source, t, context))]
         gs.choice_mgr.queue(ChoiceAction(options, may=True))
 
@@ -523,8 +526,13 @@ class Reanimate(Resolver):
         gs.pile_mgr.reanimate(t)
 
 class Regenerate(Resolver):
-    @Resolver.target_required
+    """Can accept a target func that returns one card at initialization, else pass in a GameCard at .resolve()"""
+    def __init__(self, target_func: Callable | None = None):
+        self.target_func = target_func
+
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
+        if self.target_func:
+            t = self.target_func(gs, source)
         t.modifiers.append(RegenerationMod(s=source, expires='EOT'))
 
 class Register(Resolver):
