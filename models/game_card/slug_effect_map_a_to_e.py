@@ -235,7 +235,7 @@ MAP: dict[str, list[EffSpec]] = {
     'concordant-crossroads': [Static(KWAApplies(CF.creatures(), 'add', KW.HASTE))],
     'consecrate-land': [Spell(Do(Register(CantBeTargetedByAuras, target_attr='protected_card'),
                                  KWAModEffect('add', KW.INDESTRUCTIBLE)), CF.lands())],
-    'conservator': [Activated('3T', PreventNextDamageTo(protected=CF.owner()))],
+    'conservator': [Activated('3T', PreventNextDamageTo(2, protected=CF.owner()))],
     'control-magic': [Spell(Steal(), CF.opp_creatures())],
     'conversion': [GenTrig(On(UpkeepEvent).where(EC().is_your_turn()).then(PayManaOr('WW', SacSelf()))), Static(Conversion())],
     'copper-tablet': [GenTrig(On(UpkeepEvent).then(DealDamage(1)).t(ET.in_turn_p()))],
