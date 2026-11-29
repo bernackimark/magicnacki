@@ -128,6 +128,8 @@ class PreventNextDamageTo(Listener):
             self.protected = target[0]
 
     def on_event(self, gs: GameState, source: GameCard, event: DamageProposedEvent) -> None:
+        if isinstance(self.protected, Callable):
+            self.protected = self.protected(gs, source)
         if event.target is not self.protected or (self.combat_only and not event.is_combat):
             return
         if self.preventable_amt is None:
