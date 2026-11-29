@@ -197,7 +197,7 @@ MAP: dict[str, list[EffSpec]] = {
     'channel': [Spell(AddEmblem(CF.owner(), Activated('', AddMana('C'), extra_costs=[PayLifeCost()]), expires='EOT'))],
     'chaoslace': [Spell(SetColor('R'), CF.cards())],
     'chromium': [GenTrig(On(UpkeepEvent).where(EC().is_your_turn()).then(PayManaOr('WUB', SacSelf())))],
-    'circle-of-protection-artifacts': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.artifacts())],
+    'circle-of-protection-artifacts': [Activated('2', PreventNextDamageTo(protected=CF.owner()), CF.artifacts())],
     'circle-of-protection-black': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.black())],
     'circle-of-protection-blue': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.blue())],
     'circle-of-protection-green': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.green())],
