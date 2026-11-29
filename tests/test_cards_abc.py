@@ -1387,9 +1387,29 @@ class TestCardsAtoC(unittest.TestCase):
 
     def test_carrion_ants(self):
         """{1}: This creature gets +1/+1 until end of turn."""
+        card = self.g.battlefield('carrion-ants')
+        p, t = card.power, card.toughness
+        self.g.mana('B')
+        self.g.activate_ability(card.activated_abilities[0], card)
+        self.assertEqual((p + 1, t + 1), (card.power, card.toughness))
+
+        self.g.next_turn(True)
+        self.assertEqual((p, t), (card.power, card.toughness))
 
     def test_castle(self):
         """Untapped creatures you control get +0/+2."""
+        card = self.g.battlefield('castle')
+        wolves = self.g.battlefield('tundra-wolves')  # 1/1
+        self.assertEqual((1, 3), (wolves.power, wolves.toughness))
+
+        wolves.tap()
+        self.assertEqual((1, 1), (wolves.power, wolves.toughness))
+
+        wolves.untap()
+        self.assertEqual((1, 3), (wolves.power, wolves.toughness))
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertEqual((1, 1), (wolves.power, wolves.toughness))
 
     def test_cave_people(self):
         """Whenever this creature attacks, it gets +1/-2 until end of turn ..."""
@@ -1419,11 +1439,16 @@ class TestCardsAtoC(unittest.TestCase):
 
     def test_celestial_prism(self):
         """{2}, {T}: Add one mana of any color."""
+        card = self.g.battlefield('celestial-prism')
+        self.g.mana('RR')
+        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.assertEqual(1, sum(self.gs.mana_pools[0].available_mana.values()))
 
     def test_chaos_orb(self):
         """{1}, {T}: If CO is on the battlefield, flip it onto the battlefield from a height of at least one foot.
         If CO turns over completely at least once during the flip, destroy all nontoken permanents it touches.
         Then destroy this artifact."""
+        raise NotImplementedError("Need an approach random chance")
 
     def test_chain_lightning_last_player_declines_copy(self):
         """CL deals 3 damage to any target. Then that player/target's owner may pay {RR}.
@@ -1517,27 +1542,120 @@ class TestCardsAtoC(unittest.TestCase):
 
     def test_chaoslace(self):
         """Target spell or permanent becomes red. (Its mana symbols remain unchanged.)"""
+        card = self.g.hand('chaoslace')
+        self.g.mana('R')
+        bears = self.g.battlefield('grizzly-bears')
+        self.g.cast_and_accept(card, bears, card.abilities[0], add_lots_of_mana=False)
+        self.assertIn('R', bears.colors)
+
+        self.g.next_turn()
+        self.assertIn('R', bears.colors)
+        self.assertIn(bears, self.gs.card_filter.red().in_play().result().copy())
 
     def test_chromium(self):
         """At your upkeep, sac C unless you pay {WUB}."""
+        card = self.g.battlefield('chromium')
+        self.g.mana('WUB')
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_upkeep = self.gs.pending_choice.get_actions()[-1]
+        self.gs.choice_mgr.choose(pay_upkeep)
+
+        for land in self.gs.card_filter.in_play().lands().result()[:]:
+            self.gs.pile_mgr.destroy(land)
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertIn(card, self.g.gy[0])
 
     def test_circle_of_protection_artifacts(self):
         """{2}: The next time an artifact source of your choice would deal damage to you EOT, prevent that damage."""
+        card = self.g.battlefield('circle-of-protection-artifacts')
+        self.g.mana('WW')
+        juggernaut = self.g.battlefield('juggernaut', owner=1)
+        self.g.next_turn(True)
+
+        self.gs.combat_mgr.create_combat(juggernaut)
+        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[juggernaut])
+        pipeline.advance()
+        pipeline.resolve_ability()
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertEqual(20, self.gs.life[0])
+
+        self.g.next_turn()
+        self.g.combat(juggernaut, None)
+        self.assertEqual(15, self.gs.life[0])
 
     def test_circle_of_protection_black(self):
         """{1}: The next time a black source of your choice would deal damage to you EOT, prevent that damage."""
+        card = self.g.battlefield('circle-of-protection-black')
+        self.g.mana('B')
+        rats = self.g.battlefield('bog-rats', owner=1)  # 1/1
+
+        self.g.next_turn(True)
+        self.g.activate_ability(card.activated_abilities[0], rats)
+        self.g.combat(rats, None)
+        self.assertEqual(20, self.gs.life[0])
 
     def test_circle_of_protection_blue(self):
         """{1}: The next time a blue source of your choice would deal damage to you EOT, prevent that damage."""
+        card = self.g.battlefield('circle-of-protection-blue')
+        self.g.mana('U')
+        elemental = self.g.battlefield('air-elemental', owner=1)
+
+        self.g.next_turn(True)
+        self.g.activate_ability(card.activated_abilities[0], elemental)
+        self.g.combat(elemental, None)
+        self.assertEqual(20, self.gs.life[0])
 
     def test_circle_of_protection_green(self):
         """{1}: The next time a green source of your choice would deal damage to you EOT, prevent that damage."""
+        card = self.g.battlefield('circle-of-protection-green')
+        self.g.mana('G')
+        mammoth = self.g.battlefield('war-mammoth', owner=1)  # 3/3
+        rats = self.g.battlefield('bog-rats', owner=1)  # 1/1
+
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(mammoth, targets)
+        self.assertNotIn(rats, targets)
+
+        self.g.next_turn(True)
+        self.g.activate_ability(card.activated_abilities[0], mammoth)
+        self.g.combat(mammoth, None)
+        self.g.combat(rats, None)
+        self.assertEqual(19, self.gs.life[0])
 
     def test_circle_of_protection_red(self):
         """{1}: The next time a red source of your choice would deal damage to you EOT, prevent that damage."""
+        card = self.g.battlefield('circle-of-protection-red')
+        self.g.mana('R')
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.mana('R', owner=1)
+
+        bolt_pipe = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[0])
+        bolt_pipe.advance()
+        card_pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[bolt])
+        card_pipe.advance()
+        card_pipe.resolve_ability()
+        bolt_pipe.resolve_ability()
+
+        self.assertEqual(20, self.gs.life[0])
 
     def test_circle_of_protection_white(self):
         """{1}: The next time a white source of your choice would deal damage to you EOT, prevent that damage."""
+        card = self.g.battlefield('circle-of-protection-white')
+        self.g.mana('W')
+        knight = self.g.battlefield('white-knight', owner=1)  # 2/2 Protection From White
+        wolves = self.g.battlefield('tundra-wolves', owner=1)  # 1/1
+
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertNotIn(knight, targets)
+        self.assertIn(wolves, targets)
+
+        self.g.activate_ability(card.activated_abilities[0], wolves)
+        self.g.combat(knight, None)
+        self.g.combat(wolves, None)
+        self.assertEqual(19, self.gs.life[0])
 
     def test_citanul_druid(self):
         """Whenever an opponent casts an artifact spell, put a +1/+1 counter on this creature."""
