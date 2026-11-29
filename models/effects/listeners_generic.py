@@ -111,6 +111,34 @@ class PreventNextDamageBy(Listener):
         event.remaining = event.amt - event.prevented
         self.is_expired = True
 
+class PreventNextDamageByAndTo(Listener):
+    """Provide the protected entity func as part of the spec (COP would be the source's owner);
+    provide the damage dealer in the secondary initializer"""
+    listens_to = DamageProposedEvent
+    expires = 'EOT'
+
+    def __init__(self, protected_func: Callable, preventable_amt: int | None = None, combat_only: bool = False):
+        self.protected_func = protected_func
+        self.preventable_amt = preventable_amt
+        self.combat_only = combat_only
+        self.protected = None  # assigned in .on_event()
+        self.damage_dealer = None  # assigned via secondary initializer
+
+    def initialize(self, gs: GameState, source: GameCard, damage_dealer: list[GameCard]):
+        self.damage_dealer = damage_dealer[0]
+
+    def on_event(self, gs: GameState, source: GameCard, event: DamageProposedEvent) -> None:
+        self.protected = self.protected_func(gs, source)
+        if (event.source is not self.damage_dealer or event.target is not self.protected or
+                (self.combat_only and not event.is_combat)):
+            return
+        if self.preventable_amt is None:
+            event.prevented += 999999
+        else:
+            event.prevented += min(self.preventable_amt, event.remaining)
+        event.remaining = event.amt - event.prevented
+        self.is_expired = True
+
 class PreventNextDamageTo(Listener):
     """If the protected entity is part of the spec (COP would be the source's owner), then provide in the initializer;
     if a target is selected, then it will be known in the ability pipeline and appended via the seconary initializer."""
