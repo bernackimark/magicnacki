@@ -281,11 +281,16 @@ class BloodMoon(Listener):
 class Conversion(Listener):
     """All Mountains are Plains"""
     listens_to = ModQueryEvent
-    modifies = 'sub_type'
+    modifies = ('sub_type', 'mana_produced')
 
     def on_event(self, gs: GameState, source: GameCard, event: ModQueryEvent) -> None:
-        event.mods.append(SubTypeMod(s=source, item='Plains'))
-        event.mods.append(SubTypeMod(s=source, add_or_remove='remove', item='Mountain'))
+        if event.query == 'sub_type':
+            event.mods.append(SubTypeMod(s=source, item='Plains'))
+            event.mods.append(SubTypeMod(s=source, add_or_remove='remove', item='Mountain'))
+        elif event.query == 'mana_produced':
+            for orig_mana in event.card._mana_produced:
+                event.mods.append(ManaProdMod(s=source, item=orig_mana, add_or_remove='remove'))
+            event.mods.append(ManaProdMod(s=source, item='W'))
 
 class GaeasAvengerPT(Listener):
     """Gaea's Avenger's power and toughness are each equal to 1 plus the number of artifacts your opponents control"""
