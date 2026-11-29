@@ -38,7 +38,7 @@ from ..effects.listeners_dies import AxelrodGunnarson, CreatureBond, BlazingEffi
 from ..effects.listeners_damage import Backfire, ElHajjaj, EyeForAnEye, BloodOfTheMartyr, BronzeHorse
 from ..effects.listeners_combat import AislingLeprechaun
 from ..effects.listeners_generic import UntapRemovesPumpFromAnotherCard, OptionalUntap, \
-    PreventNextDamageTo, PreventNextDamageBy, PayManaToUntapUpkeep
+    PreventNextDamageTo, PreventNextDamageBy, PayManaToUntapUpkeep, PreventNextDamageByAndTo
 from models.effects.listeners_permission import AkronLegionnaire, \
     EvilEyeOfOrmsByGoreMyNonEyeNoAttack, CantBeTargetedByAuras, HostCantAttack, \
     WalkRuleRemoved, DoesntUntapAtUntap, HostCanAttack, UnblockableCondition, \
@@ -197,12 +197,12 @@ MAP: dict[str, list[EffSpec]] = {
     'channel': [Spell(AddEmblem(CF.owner(), Activated('', AddMana('C'), extra_costs=[PayLifeCost()]), expires='EOT'))],
     'chaoslace': [Spell(SetColor('R'), CF.cards())],
     'chromium': [GenTrig(On(UpkeepEvent).where(EC().is_your_turn()).then(PayManaOr('WUB', SacSelf())))],
-    'circle-of-protection-artifacts': [Activated('2', PreventNextDamageTo(protected=CF.owner()), CF.artifacts())],
-    'circle-of-protection-black': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.black())],
-    'circle-of-protection-blue': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.blue())],
-    'circle-of-protection-green': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.green())],
-    'circle-of-protection-red': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.red())],
-    'circle-of-protection-white': [Activated('1', PreventNextDamageTo(protected=CF.owner()), CF.white())],
+    'circle-of-protection-artifacts': [Activated('2', PreventNextDamageByAndTo(CF.owner()), CF.artifacts())],
+    'circle-of-protection-black': [Activated('1', PreventNextDamageByAndTo(CF.owner()), CF.black())],
+    'circle-of-protection-blue': [Activated('1', PreventNextDamageByAndTo(CF.owner()), CF.blue())],
+    'circle-of-protection-green': [Activated('1', PreventNextDamageByAndTo(CF.owner()), CF.green())],
+    'circle-of-protection-red': [Activated('1', PreventNextDamageByAndTo(CF.owner()), CF.red())],
+    'circle-of-protection-white': [Activated('1', PreventNextDamageByAndTo(CF.owner()), CF.white())],
     'citanul-druid': [GenTrig(On(CastResolvedEvent).where(EC().caster_is_opp().card_is_artifact()).then(AddCounter(PLUS_ONE)))],
     'city-in-a-bottle': [Static(GlobalSac(CF.city_in_a_bottle())), Static(CantCastAppliesTo(CF.city_in_a_bottle())),
                          Spell(SacAll(CF.city_in_a_bottle()))],
