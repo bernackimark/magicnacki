@@ -2,11 +2,13 @@ import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.ability_pipeline_support import SelectXAction2
+from models.actions.cast import CastPermanentAction, CastWithNoSpellEffect
 from models.actions.stack_accept_counter import PassPriority
 from models.constants import KW, Zone
-from models.cost import SacCardCost
+from models.cost import SacCardCost, DiscardAtRandomCost
 from models.game_card.counter_tokens import PLUS_ONE_ZERO, PUPA, STORAGE, WIND, MIRE
 from models.events_all import CombatEndEvent, UpkeepEvent, DiscardStepEvent, StateBasedEvent
+from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
@@ -276,9 +278,10 @@ class TestCardsC(unittest.TestCase):
 
         self.g.next_turn(True)
         self.g.activate_ability(card.activated_abilities[0], mammoth)
-        self.g.combat(mammoth, None)
-        self.g.combat(rats, None)
-        self.assertEqual(19, self.gs.life[0])
+        self.gs.combat_mgr.create_combat(mammoth)
+        self.gs.combat_mgr.create_combat(rats)
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertEqual(19, self.gs.life[0], "Is there something about WM's trample that's allowing the damage?")
 
     def test_circle_of_protection_red(self):
         """{1}: The next time a red source of your choice would deal damage to you EOT, prevent that damage."""
@@ -300,21 +303,42 @@ class TestCardsC(unittest.TestCase):
         """{1}: The next time a white source of your choice would deal damage to you EOT, prevent that damage."""
         card = self.g.battlefield('circle-of-protection-white')
         self.g.mana('W')
-        knight = self.g.battlefield('white-knight', owner=1)  # 2/2 Protection From White
-        wolves = self.g.battlefield('tundra-wolves', owner=1)  # 1/1
+        knight = self.g.battlefield('black-knight', owner=1)  # 2/2 Protection From White, First Strike
+        wolves = self.g.battlefield('tundra-wolves', owner=1)  # 1/1 First Strike
 
         eff_spec = card.activated_abilities[0].eff_spec
         targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
         self.assertNotIn(knight, targets)
         self.assertIn(wolves, targets)
 
+        self.g.next_turn(True)
         self.g.activate_ability(card.activated_abilities[0], wolves)
-        self.g.combat(knight, None)
-        self.g.combat(wolves, None)
-        self.assertEqual(19, self.gs.life[0])
+        self.gs.combat_mgr.create_combat(knight)
+        self.gs.combat_mgr.create_combat(wolves)
+        self.gs.combat_mgr.handle_damage_step(True)
+        self.assertEqual(18, self.gs.life[0],
+                         "This works if the wolves combat happens first. "
+                         "I think it's because PreventNextDamageTo expires itself, but it doesn't know that it's not "
+                         "active against knight; it's supposed to be active against the wolves only. "
+                         "Maybe create PreventNextDamageFromAndTo")
 
     def test_citanul_druid(self):
         """Whenever an opponent casts an artifact spell, put a +1/+1 counter on this creature."""
+        card = self.g.battlefield('citanul-druid')
+        p, t = card.power, card.toughness
+        self.g.mana('GGG', owner=1)
+        sol_ring = self.g.hand('sol-ring', owner=1)
+        your_artifact = self.g.hand('ornithopter')
+        their_non_artifact = self.g.hand('grizzly-bears', owner=1)
+
+        CastPermanentAction(1, self.gs, sol_ring).play()
+        self.assertEqual((p + 1, t + 1), (card.power, card.toughness))
+
+        CastPermanentAction(0, self.gs, your_artifact).play()
+        self.assertEqual((p + 1, t + 1), (card.power, card.toughness))
+
+        CastPermanentAction(0, self.gs, their_non_artifact).play()
+        self.assertEqual((p + 1, t + 1), (card.power, card.toughness))
 
     def test_city_in_a_bottle(self):
         """Whenever a nontoken permanent with a name originally printed in Arabian Nights is on battlefield, sac it"""
@@ -326,6 +350,10 @@ class TestCardsC(unittest.TestCase):
 
     def test_city_of_brass(self):
         """Whenever this land becomes tapped, it deals 1 damage to you. {T}: Add one mana of any color."""
+        card = self.g.battlefield('city-of-brass')
+        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.assertEqual(1, sum(self.gs.mana_pools[0].available_mana.values()))
+        self.assertEqual(19, self.gs.life[0])
 
     def test_city_of_shadows(self):
         """{T}, Exile a creature you control: Put a storage counter COS.
@@ -349,12 +377,37 @@ class TestCardsC(unittest.TestCase):
 
     def test_clay_statue(self):
         """{2}: Regenerate this creature."""
+        card = self.g.battlefield('clay-statue')  # 3/1
+        self.g.mana('GG')
+        sorcerer = self.g.battlefield('prodigal-sorcerer', owner=1)
+
+        sor_pipe = AbilityPipeline(1, self.gs, sorcerer, sorcerer.activated_abilities[0].eff_spec, targets=[card])
+        sor_pipe.advance()
+        card_pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec)
+        card_pipe.advance()  # Regenerate This Creature shouldn't require a target
+        card_pipe.resolve_ability()
+        sor_pipe.resolve_ability()
+        self.assertIn(card, self.gs.boards[0])
 
     def test_cleanse(self):
         """Destroy all black creatures."""
+        card = self.g.hand('cleanse')
+        self.g.mana('WWWW')
+        knight = self.g.battlefield('black-knight')  # Protection From White; should still be killed
+        lions = self.g.battlefield('savannah-lions', owner=1)
+        rats = self.g.battlefield('bog-rats', owner=1)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertIn(knight, self.g.gy[0])
+        self.assertNotIn(lions, self.g.gy[1])
+        self.assertIn(rats, self.g.gy[1])
 
     def test_cleansing(self):
         """For each land, destroy that land unless any player pays 1 life."""
+        raise NotImplementedError
 
     def test_clergy_of_the_holy_nimbus(self):
         """If COTN would be destroyed, regenerate it.
@@ -421,9 +474,35 @@ class TestCardsC(unittest.TestCase):
 
     def test_coal_golem(self):
         """{3}, Sacrifice this creature: Add {RRR}."""
+        card = self.g.battlefield('coal-golem')
+        self.g.mana('GGG')
+
+        # needing to target the owner for "AddMana" is stupid
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[0],
+                               selected_extra_costs=[SacCardCost(selected_card=card)])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertIn(card, self.g.gy[0])
+        self.assertEqual(3, self.gs.mana_pools[0].available_mana['R'])
+        self.assertEqual(0, self.gs.mana_pools[0].available_mana['G'])
 
     def test_cockatrice(self):
         """Whenever C blocks or becomes blocked by a non-Wall creature, destroy that creature at end of combat."""
+        card = self.g.battlefield('cockatrice')  # 2/4
+        wall = self.g.battlefield('wall-of-air', owner=1)  # 1/5
+        non_wall = self.g.battlefield('shivan-dragon', owner=1)  # 5/5
+
+        self.g.combat(card, wall)
+        self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
+        self.assertIn(card, self.gs.boards[0])
+        self.assertIn(wall, self.gs.boards[1])
+
+        self.g.next_turn()
+        self.g.combat(card, non_wall)
+        self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
+        self.assertIn(card, self.g.gy[0])
+        self.assertIn(non_wall, self.g.gy[1],
+                      "Cockatrice Doesn't Seem To Register Its Listener; it's destroyed before it")
 
     def test_cocoon(self):
         """Enchant creature you control. When this Aura enters, tap host & put 3 pupa counters on C.
@@ -451,6 +530,23 @@ class TestCardsC(unittest.TestCase):
 
     def test_colossus_of_sardia(self):
         """COS doesn't untap during your untap step. {9}: Untap this creature. Activate only during your upkeep."""
+        card = self.g.battlefield('colossus-of-sardia')
+        self.g.mana('G' * 9)
+        card.tap()
+
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_to_untap = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(pay_to_untap)
+        self.assertFalse(card.is_tapped)
+
+        card.tap()
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        leave_tapped = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(leave_tapped)
+        self.assertTrue(card.is_tapped)
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_concordant_crossroads(self):
         """All creatures have haste"""
@@ -484,15 +580,55 @@ class TestCardsC(unittest.TestCase):
 
     def test_conservator(self):
         """{3}, {T}: Prevent the next 2 damage that would be dealt to you this turn."""
+        card = self.g.battlefield('conservator')
+        self.g.mana('WWW')
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.mana('R', owner=1)
+
+        bolt_pipe = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[0])
+        bolt_pipe.advance()
+        card_pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec)
+        card_pipe.advance()
+        card_pipe.resolve_ability()
+        bolt_pipe.resolve_ability()
+
+        self.assertEqual(19, self.gs.life[0])
 
     def test_control_magic(self):
         """Enchant creature You control enchanted creature."""
+        card = self.g.hand('control-magic')
+        self.g.mana('UUUU')
+        host = self.g.battlefield('savannah-lions', owner=1)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual(0, host.owner_id)
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertEqual(1, host.owner_id)
 
     def test_conversion(self):
         """At the beginning of your upkeep, sacrifice this enchantment unless you pay {WW}. All Mountains are Plains."""
+        self.g.battlefield('mountain', owner=1)
+        self.g.battlefield('conversion')
+        self.assertEqual(1, self.gs.mana_pools[1].available_mana['W'])
+        self.assertEqual(0, self.gs.mana_pools[1].available_mana['R'])
+
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)  # No mana to pay upkeep cost
+        self.assertEqual(0, self.gs.mana_pools[1].available_mana['W'])
+        self.assertEqual(0, self.gs.mana_pools[1].available_mana['R'])
 
     def test_copper_tablet(self):
         """At the beginning of each player's upkeep, this artifact deals 1 damage to that player."""
+        self.g.battlefield('copper-tablet')
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([19, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([19, 19], self.gs.life)
 
     def test_copy_artifact(self):
         """You may have CA enter as a copy of any artifact on the battlefield,
@@ -500,15 +636,66 @@ class TestCardsC(unittest.TestCase):
 
     def test_coral_helm(self):
         """{3}, Discard a card at random: Target creature gets +2/+2 until end of turn."""
+        card = self.g.battlefield('coral-helm')
+        target = self.g.battlefield('tundra-wolves')  # 1/1
+        self.g.mana('WWW')
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                               selected_extra_costs=[DiscardAtRandomCost()], targets=[target])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual((3, 3), (target.power, target.toughness))
 
     def test_cosmic_horror(self):
         """At your upkeep, destroy CH unless you pay {3BBB}. If CH is destroyed this way, it deals 7 damage to you."""
+        card = self.g.battlefield('cosmic-horror')
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_upkeep = self.gs.pending_choice.get_actions()[-1]
+        self.gs.choice_mgr.choose(pay_upkeep)
+
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        destroy_ch = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(destroy_ch)
+        self.assertEqual(13, self.gs.life[0])
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_counterspell(self):
         """Counter target spell."""
+        card = self.g.hand('counterspell')
+        self.g.mana('UU')
+        ring = self.g.hand('sol-ring', owner=1)
+        self.g.mana('RR', owner=1)
+
+        # push spell onto stack
+        CastWithNoSpellEffect(1, self.gs, ring).play()
+
+        # validate the spell can be targeted
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(ring, [spell.source for spell in targets])  # type: ignore
+
+        # push counterspell (countering sol-ring) onto the stack
+        card_pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[targets[0]])
+        card_pipe.advance()
+
+        # resolve the stack & validate sol-ring was countered
+        self.g.resolve_stack()
+        self.assertIn(ring, self.g.gy[1])
 
     def test_crevasse(self):
         """Creatures with mountainwalk can be blocked as though they didn't have mountainwalk."""
+        card = self.g.battlefield('crevasse')
+        self.g.mana('R')
+        attacker = self.g.battlefield('savannah-lions')  # 2/1
+        attacker.modifiers.append(KWAMod(s=attacker, item=KW.MOUNTAINWALK))
+        blocker = self.g.battlefield('monss-goblin-raiders')
+
+        self.g.next_turn(True)
+        self.assertTrue(self.gs.perm_querier.can_block(blocker, attacker))
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertFalse(self.gs.perm_querier.can_block(blocker, attacker))
 
     # def test_creature_bond(self):
     #     """When host dies, this Aura deals damage equal to that creature's toughness to the creature's controller."""
@@ -523,6 +710,21 @@ class TestCardsC(unittest.TestCase):
 
     def test_crimson_manticore(self):
         """Flying {R}, {T}: This creature deals 1 damage to target attacking or blocking creature."""
+        card = self.g.battlefield('crimson-manticore')
+        self.g.mana('R')
+        raiders = self.g.battlefield('monss-goblin-raiders')  # 1/1
+        bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+
+        self.g.next_turn(True)
+        self.g.combat(bears, raiders)
+        self.g.activate_ability(card.activated_abilities[0], bears)
+        self.assertIn(bears, self.g.gy[1])
+
+        # test negative condition; cannot target a non-combatant
+        self.g.next_turn()
+        non_combatant = self.g.battlefield('serra-angel')
+        eff_spec = card.activated_abilities[0].eff_spec
+        self.assertNotIn(non_combatant, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
 
     def test_crumble(self):
         """Destroy target artifact. It can't be regenerated. That artifact's controller gains life = its MV."""
@@ -533,9 +735,30 @@ class TestCardsC(unittest.TestCase):
 
     def test_crusade(self):
         """White creatures get +1/+1."""
+        wolves = self.g.battlefield('tundra-wolves')  # 1/1
+        card = self.g.battlefield('crusade')
+        their_wolves = self.g.battlefield('tundra-wolves', owner=1)
+        bears = self.g.battlefield('grizzly-bears')  # 2/2 non-white
+
+        self.assertEqual(2, wolves.power)
+        self.assertEqual(2, their_wolves.power)
+        self.assertEqual(2, bears.power)
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertEqual(1, wolves.power)
+        self.assertEqual(1, their_wolves.power)
+        self.assertEqual(2, bears.power)
 
     def test_crystal_rod(self):
         """Whenever a player casts a blue spell, you may pay {1}. If you do, you gain 1 life."""
+        card = self.g.battlefield('crystal-rod')
+        blue_spell = self.g.hand('air-elemental', owner=1)
+
+        CastPermanentAction(1, self.gs, blue_spell).play()
+        self.assertIn(blue_spell, self.gs.boards[1])
+        print('XX', self.gs.get_available_actions(0))
+        raise ValueError("Look at its definition."
+                         "Shouldn't MayPayMana be a Listener with a callback and a CO to the owner?")
 
     def test_cuombajj_witches(self):
         """{T}: CW deals 1 damage to any target and 1 damage to any target of an opponent's choice."""
