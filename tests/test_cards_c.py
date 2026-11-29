@@ -1,11 +1,12 @@
 import unittest
+from unittest.mock import patch
 
 from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.ability_pipeline_support import SelectXAction2
 from models.actions.cast import CastPermanentAction, CastWithNoSpellEffect
 from models.actions.stack_accept_counter import PassPriority
 from models.constants import KW, Zone
-from models.cost import SacCardCost, DiscardAtRandomCost
+from models.cost import SacCardCost, DiscardAtRandomCost, PayLifeCost
 from models.game_card.counter_tokens import PLUS_ONE_ZERO, PUPA, STORAGE, WIND, MIRE
 from models.events_all import CombatEndEvent, UpkeepEvent, DiscardStepEvent, StateBasedEvent
 from models.game_card.modifiers import KWAMod
@@ -103,10 +104,17 @@ class TestCardsC(unittest.TestCase):
         self.assertEqual(1, sum(self.gs.mana_pools[0].available_mana.values()))
 
     def test_chaos_orb(self):
-        """{1}, {T}: If CO is on the battlefield, flip it onto the battlefield from a height of at least one foot.
-        If CO turns over completely at least once during the flip, destroy all nontoken permanents it touches.
-        Then destroy this artifact."""
-        raise NotImplementedError("Need an approach random chance")
+        """{1}, {T}: A roll of 1-4 destroys the target."""
+        chaos_orb = self.g.battlefield('chaos-orb')
+        target = self.g.battlefield('grizzly-bears', owner=1)
+
+        with patch.object(self.gs, 'randomize_event', return_value=6):
+            chaos_orb.abilities[0].effect.resolve(self.gs, chaos_orb, target)
+        self.assertNotIn(target, self.g.gy[1])
+
+        with patch.object(self.gs, 'randomize_event', return_value=4):
+            chaos_orb.abilities[0].effect.resolve(self.gs, chaos_orb, target)
+        self.assertIn(target, self.g.gy[1])
 
     def test_chain_lightning_last_player_declines_copy(self):
         """CL deals 3 damage to any target. Then that player/target's owner may pay {RR}.
@@ -187,14 +195,14 @@ class TestCardsC(unittest.TestCase):
         card = self.g.hand('channel')
         pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
         pipeline.advance()
-        PassPriority(1, self.gs).play()
-        PassPriority(0, self.gs).play()
+        pipeline.resolve_ability()
+        self.g.resolve_stack()
 
-        self.assertIn(card, [em.source for em in self.gs.emblem_mgr.emblems])
-        activate_channel = self.gs.get_available_actions(0)[-1]
-        activate_channel.play()
-        PassPriority(1, self.gs).play()
-        PassPriority(0, self.gs).play()
+        self.assertTrue(any(card is em.source for em in self.gs.emblem_mgr.emblems))
+        channel_pipe = self.gs.get_available_actions(0)[-1]
+        channel_pipe.selected_extra_costs.append(PayLifeCost())
+        channel_pipe.advance()
+        channel_pipe.resolve_ability()
         self.assertEqual(1, self.gs.mana_pools[0].available_mana['C'])
         self.assertEqual(19, self.gs.life[0], "Where are costs paid in Action.play()?")
 
@@ -407,7 +415,39 @@ class TestCardsC(unittest.TestCase):
 
     def test_cleansing(self):
         """For each land, destroy that land unless any player pays 1 life."""
-        raise NotImplementedError
+        card = self.g.hand('cleansing')
+        self.gs.mana_pools[0].add_floating('W', 3)
+        mountain = self.g.battlefield('mountain')
+        maze = self.g.battlefield('maze-of-ith', owner=1)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        # Mountain: Player 1 is asked to pay 1 to save or decline; they decline
+        self.assertEqual(1, self.gs.action_on_idx)
+        p1_decline_saving_mountain = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(p1_decline_saving_mountain)
+
+        # Mountain: Player 1 is asked to pay 1 to save or decline; they pay 1 life to save it
+        self.assertEqual(0, self.gs.action_on_idx)
+        p0_saves_mountain = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(p0_saves_mountain)
+        self.assertIn(mountain, self.gs.boards[0])
+        self.assertEqual([19, 20], self.gs.life)
+
+        # Maze: Player 1 declines to save
+        self.assertEqual(1, self.gs.action_on_idx)
+        p1_decline_saving_maze = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(p1_decline_saving_maze)
+
+        # Maze: Player 0 declines to save; it is destroyed
+        self.assertEqual(0, self.gs.action_on_idx)
+        p0_decline_saving_maze = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(p0_decline_saving_maze)
+        self.assertIn(maze, self.g.gy[1])
+
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_clergy_of_the_holy_nimbus(self):
         """If COTN would be destroyed, regenerate it.
@@ -439,14 +479,13 @@ class TestCardsC(unittest.TestCase):
         for i in range(1, 3):
             self.g.next_turn()
             self.g.combat(card, None)
-            self.gs.event_mgr.emit(CombatEndEvent(0))
             self.assertEqual(4 - i, card.counters.get_count(PLUS_ONE_ZERO))
 
         self.g.next_turn()
         pipeline = AbilityPipeline(0, self.gs, card, aa.eff_spec)
         pipeline.advance()
         x_options_cnt = len([a for a in self.gs.pending_choice.get_actions() if isinstance(a, SelectXAction2)])
-        self.assertEqual(2, x_options_cnt, "Should only be able to activate for X=1 or X=2, due to counter cap of 4")
+        self.assertEqual(2, x_options_cnt)
 
     def test_clockwork_beast(self):
         """CA enters with 7 +1/+0 counters. At combat end, if CA attacked or blocked, remove a +1/+0 counter from it.
@@ -460,7 +499,6 @@ class TestCardsC(unittest.TestCase):
         for i in range(1, 4):
             self.g.next_turn()
             self.g.combat(card, None)
-            self.gs.event_mgr.emit(CombatEndEvent(0))
             self.assertEqual(7 - i, card.counters.get_count(PLUS_ONE_ZERO))
 
         self.g.next_turn()
@@ -498,7 +536,9 @@ class TestCardsC(unittest.TestCase):
         self.assertIn(wall, self.gs.boards[1])
 
         self.g.next_turn()
-        self.g.combat(card, non_wall)
+        com = self.gs.combat_mgr.create_combat(non_wall)
+        com.add_blocker(card)
+        self.gs.combat_mgr.handle_damage_step(False)
         self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
         self.assertIn(card, self.g.gy[0])
         self.assertIn(non_wall, self.g.gy[1],
@@ -610,15 +650,18 @@ class TestCardsC(unittest.TestCase):
 
     def test_conversion(self):
         """At the beginning of your upkeep, sacrifice this enchantment unless you pay {WW}. All Mountains are Plains."""
-        self.g.battlefield('mountain', owner=1)
+        mountain = self.g.battlefield('mountain', owner=1)
         self.g.battlefield('conversion')
-        self.assertEqual(1, self.gs.mana_pools[1].available_mana['W'])
+        self.assertEqual(['W'], mountain.mana_produced)
+        self.assertEqual(1, self.gs.mana_pools[1].available_mana['W'],
+                         "Available mana doesn't yet consider '.mana_produced; "
+                         "only basic land mapping + floating mana")
         self.assertEqual(0, self.gs.mana_pools[1].available_mana['R'])
 
         self.g.next_turn()
-        self.gs.phase_mgr.set_phase(Phase.UPKEEP)  # No mana to pay upkeep cost
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)  # No mana to pay upkeep cost; conversion is sac'ed
         self.assertEqual(0, self.gs.mana_pools[1].available_mana['W'])
-        self.assertEqual(0, self.gs.mana_pools[1].available_mana['R'])
+        self.assertEqual(1, self.gs.mana_pools[1].available_mana['R'])
 
     def test_copper_tablet(self):
         """At the beginning of each player's upkeep, this artifact deals 1 damage to that player."""
@@ -649,13 +692,14 @@ class TestCardsC(unittest.TestCase):
     def test_cosmic_horror(self):
         """At your upkeep, destroy CH unless you pay {3BBB}. If CH is destroyed this way, it deals 7 damage to you."""
         card = self.g.battlefield('cosmic-horror')
+        self.g.mana('B' * 6)
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
-        pay_upkeep = self.gs.pending_choice.get_actions()[-1]
+        pay_upkeep = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(pay_upkeep)
 
         self.g.next_turn()
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
-        destroy_ch = self.gs.pending_choice.get_actions()[0]
+        destroy_ch = self.gs.pending_choice.get_actions()[-1]
         self.gs.choice_mgr.choose(destroy_ch)
         self.assertEqual(13, self.gs.life[0])
         self.assertIsNone(self.gs.pending_choice)
@@ -697,16 +741,17 @@ class TestCardsC(unittest.TestCase):
         self.gs.pile_mgr.destroy(card)
         self.assertFalse(self.gs.perm_querier.can_block(blocker, attacker))
 
-    # def test_creature_bond(self):
-    #     """When host dies, this Aura deals damage equal to that creature's toughness to the creature's controller."""
-    #     # TODO: By the time CreatureBond.on_event() is called, the source.host is None;
-    #     #  I'm guessing the aura is detached already
-    #     host = get_card(self.gs, 'merfolk-of-the-pearl-trident', 0)  # 1/1
-    #     creature_bond = get_card(self.gs, 'creature-bond', 1)
-    #     host.auras.append(creature_bond)
-    #     self.gs.event_mgr.register(creature_bond.abilities[0].effect, creature_bond)
-    #     self.gs.pile_mgr.destroy(host)
-    #     self.assertEqual(self.gs.life[0], 19)
+    def test_creature_bond(self):
+        """When host dies, this Aura deals damage equal to that creature's toughness to the creature's controller."""
+        # TODO: By the time CreatureBond.on_event() is called, the source.host is None;
+        #  I'm guessing the aura is detached already
+        card = self.g.hand('creature-bond', owner=1)
+        host = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.gs.pile_mgr.destroy(host)
+        self.assertEqual(self.gs.life[0], 19)
 
     def test_crimson_manticore(self):
         """Flying {R}, {T}: This creature deals 1 damage to target attacking or blocking creature."""
@@ -751,14 +796,20 @@ class TestCardsC(unittest.TestCase):
 
     def test_crystal_rod(self):
         """Whenever a player casts a blue spell, you may pay {1}. If you do, you gain 1 life."""
-        card = self.g.battlefield('crystal-rod')
-        blue_spell = self.g.hand('air-elemental', owner=1)
+        self.g.battlefield('crystal-rod')
+        random_target = self.g.battlefield('merfolk-of-the-pearl-trident')
+        unsummon = self.g.hand('unsummon', owner=1)
 
-        CastPermanentAction(1, self.gs, blue_spell).play()
-        self.assertIn(blue_spell, self.gs.boards[1])
-        print('XX', self.gs.get_available_actions(0))
-        raise ValueError("Look at its definition."
-                         "Shouldn't MayPayMana be a Listener with a callback and a CO to the owner?")
+        self.g.cast_and_accept(unsummon, random_target, unsummon.abilities[0], 1)
+        self.assertIsNone(self.gs.pending_choice)  # no mana to pay {1}
+
+        self.g.mana('R')
+        ancestral = self.g.hand('ancestral-recall', owner=1)
+        self.g.cast_and_accept(ancestral, 1, ancestral.abilities[0], 1)
+        pay_1_for_1 = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(pay_1_for_1)
+        self.assertEqual([21, 20], self.gs.life)
+        self.assertEqual(0, self.gs.mana_pools[0].available_mana['R'])
 
     def test_cuombajj_witches(self):
         """{T}: CW deals 1 damage to any target and 1 damage to any target of an opponent's choice."""
@@ -767,9 +818,6 @@ class TestCardsC(unittest.TestCase):
         target = self.g.battlefield('savannah-lions', owner=1)
         self.g.activate_ability(aa, target)
         self.assertIn(target, self.g.gy[1])
-        print('-------------')
-        print(self.gs.action_on_idx)
-        print(self.gs.pending_choice.get_actions())
         deal_1_damage_to_play_0 = self.gs.pending_choice.get_actions()[1]
         deal_1_damage_to_play_0.play()
         self.assertEqual(19, self.gs.life[0])
@@ -792,6 +840,19 @@ class TestCardsC(unittest.TestCase):
 
     def test_cursed_land(self):
         """At host's upkeep, this Aura deals 1 damage to that player."""
+        card = self.g.hand('cursed-land')
+        self.g.mana('BBBB')
+        host = self.g.battlefield('taiga', owner=1)
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 19], self.gs.life)
 
     def test_cursed_rack(self):
         """Opponent's maximum hand size is four [at their discard phase]"""
@@ -822,6 +883,9 @@ class TestCardsC(unittest.TestCase):
 
     def test_cyclopean_mummy(self):
         """When this creature dies, exile it."""
+        card = self.g.battlefield('cyclopean-mummy')
+        self.gs.pile_mgr.destroy(card)
+        self.assertIn(card, self.gs.exiles[0])
 
     def test_cyclopean_tomb(self):
         """Put a mire counter on target non-Swamp land; it's a Swamp for as long as it has a mire counter on it ...
