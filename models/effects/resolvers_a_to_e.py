@@ -338,6 +338,7 @@ class Cleansing(Resolver):
 
         # Move immediately to next land
         state.land_idx += 1
+        state.player_cnt_acted_on_this_land = 0
         gs.action_on_idx = flip(gs.action_on_idx)
         self.queue_next_choice(gs, s, state)
 
