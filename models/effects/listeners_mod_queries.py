@@ -136,10 +136,9 @@ class ManaProdAlter(Listener):
         affected_cards = self.applies_to_func(gs, source) if self.applies_to_func and not self.target else [self.target]
         if event.card not in affected_cards:
             return
-        for c in affected_cards:
-            for orig_mana in c._mana_produced:
-                event.mods.append(ManaProdMod(s=source, item=orig_mana, add_or_remove='remove'))
-            event.mods.append(ManaProdMod(s=source, item=self.mana_color))
+        for orig_mana in event.card._mana_produced:
+            event.mods.append(ManaProdMod(s=source, item=orig_mana, add_or_remove='remove'))
+        event.mods.append(ManaProdMod(s=source, item=self.mana_color))
 
 class OwnershipModQuery(Listener):
     """Appends an OwnershipMod; the new owner can be declared in init, else defaults to the source owner"""
