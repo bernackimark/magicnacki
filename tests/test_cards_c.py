@@ -743,8 +743,6 @@ class TestCardsC(unittest.TestCase):
 
     def test_creature_bond(self):
         """When host dies, this Aura deals damage equal to that creature's toughness to the creature's controller."""
-        # TODO: By the time CreatureBond.on_event() is called, the source.host is None;
-        #  I'm guessing the aura is detached already
         card = self.g.hand('creature-bond', owner=1)
         host = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
         pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])

@@ -159,6 +159,7 @@ class DiscardStepEvent(Event):
 class DiesEvent(Event):
     """MTG specifically considers 'dies' as moving from board to graveyard only"""
     card: GameCard
+    attached_auras: list[GameCard] = field(default_factory=list)
 
 @dataclass(frozen=True)
 class DrawCardEvent(Event):

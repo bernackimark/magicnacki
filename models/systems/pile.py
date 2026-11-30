@@ -10,7 +10,7 @@ from models.game_card.modifiers import RegenerationMod
 if TYPE_CHECKING:
     from models.game_card.game_card import GameCard
     from game_state import GameState
-    from models.effects.base import Listener
+    from models.systems.event import ListenerEntry
 
 class PileManager:
     """Handles card location & movement across piles"""
@@ -72,21 +72,25 @@ class PileManager:
                     print(f'{card} is regenerated')
                     return
 
-        # capture any death triggers for this card here, because they will be gone after moved to GY
-        death_triggers: list[Listener] = [entry.effect for entry in
-                                          self._gs.event_mgr.event_listeners.get(DiesEvent, []) if entry.source is card]
+        # capture all death triggers, as pertinent ones may be removed after cards are moved to GY
+        death_triggers: list[ListenerEntry] = list(self._gs.event_mgr.event_listeners.get(DiesEvent, []))
 
         if card.zone != Zone.BATTLEFIELD:
             return  # a DiesEvent Listener may have sent the card somewhere else
 
+        # snapshotting the card's auras here, as they will be detached before we emit;
+        # capturing other "LastKnownInfo" may be useful in the future
+        dies_event = DiesEvent(card, card.auras)
+
         self.move_card(card, Zone.GRAVEYARD, cause="destroy")
 
         # emitting after the listeners have been removed prevents recursion issues (ex: axelrod-gunnarson)
-        self._gs.event_mgr.emit(DiesEvent(card))
+        self._gs.event_mgr.emit(dies_event)
 
         # process the captured death triggers
-        for death_trigger in death_triggers:
-            death_trigger.on_event(self._gs, card, DiesEvent(card))
+        for entry in death_triggers:
+            print("Processing death trigger:", entry)
+            entry.effect.on_event(self._gs, entry.source, dies_event)
 
         self._gs.turn_mgr.cards_that_died.append(card)
         print(f'{card} is destroyed')

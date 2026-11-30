@@ -65,9 +65,9 @@ class CreatureBond(Listener):
     listens_to = DiesEvent
 
     def on_event(self, gs: GameState, source: GameCard, event: DiesEvent):
-        if not isinstance(event, DiesEvent) or event.card != source.host:
+        if source not in event.attached_auras:
             return
-        gs.apply_damage(source, source.host.toughness, source.host.owner_id)
+        gs.apply_damage(source, event.card.toughness, event.card.owner_id)
 
 class FirestormPhoenix(Listener):
     """If this card would die, bounce it instead; it cannot be re-summoned this turn"""
