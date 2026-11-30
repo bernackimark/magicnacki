@@ -196,12 +196,17 @@ class LifeAndPoisonCheck(BaseRule):
             return
 
 class ZeroToughnessCheck(BaseRule):
+    """<= 0 toughness: put the creature into the graveyard. This is not destruction, so regeneration doesn't apply.
+    Lethal damage: destroy the creature. Regeneration can apply."""
     listens_to = StateBasedEvent
 
     def on_event(self, gs: GameState, source: GameCard, event: StateBasedEvent) -> None:
         for creature in gs.card_filter.in_play().creatures().result():
-            if creature.damage_received_this_turn >= creature.toughness:
-                print(f'ZeroToughnessSBR calls gs.pile_mgr.destroy() for {creature}')
+            if creature.toughness <= 0:
+                print(f'ZeroToughnessSBR moves {creature.props.name} to the graveyard w/o regen; <= 0 toughness')
+                gs.pile_mgr.destroy(creature, allow_regeneration=False)
+            elif creature.damage_received_this_turn >= creature.toughness:
+                print(f'ZeroToughnessSBR lethal damage calls gs.pile_mgr.destroy() for {creature.props.name}')
                 gs.pile_mgr.destroy(creature)
 
 
