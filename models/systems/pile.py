@@ -66,7 +66,7 @@ class PileManager:
                 shield = next((mod for mod in card.modifiers.get(RegenerationMod)), None)
                 if shield:
                     card.modifiers.remove(shield)
-                    card.tapped = True
+                    card.tap()
                     card.damage_received_this_turn = 0
                     self._gs.combat_mgr.remove_from_combat(card)
                     print(f'{card} is regenerated')
