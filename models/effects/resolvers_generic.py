@@ -714,7 +714,7 @@ class Tutor(Resolver):
         lib = gs.pile_mgr.libraries[p_id]
         cards = lib if not self.filter_func else self.filter_func(gs, source)
         gs.add_presentation_request(p_id, PresentationReqType.SEARCH_LIBRARY, {'cards': cards})
-        options = [CO(f'Tutor {c}', lambda: self.tutor(gs, lib, c, self.to_zone)) for c in lib]
+        options = [CO(f'Tutor {c}', lambda card=c: self.tutor(gs, lib, card, self.to_zone)) for c in lib]
         gs.choice_mgr.queue(ChoiceAction(options))
 
     @staticmethod
