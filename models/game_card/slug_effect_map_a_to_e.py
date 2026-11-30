@@ -275,7 +275,7 @@ MAP: dict[str, list[EffSpec]] = {
     'deathgrip': [Activated('BB', CounterSpell(), CF.green_spells())],
     'deathlace': [Spell(SetColor('B'), CF.cards())],
     'death-ward': [Spell(Regenerate(), CF.creatures())],
-    'deep-water': [Activated('T', ManaProdAlter('U', CF.your_lands(), eot=True))],
+    'deep-water': [Activated('U', ManaProdAlter('U', CF.your_lands(), eot=True))],
     'demonic-hordes': [Activated('T', Destroy(), CF.lands()), Triggered(DemonicHordesUpkeep())],
     'demonic-torment': [Spell(HostCantAttack(), CF.creatures()),
                         GenTrig(On(DamageProposedEvent, expires='EOT').
