@@ -782,18 +782,6 @@ class TestCardsAtoC(unittest.TestCase):
         self.g.combat(card, blocker)
         self.assertIn(blocker, self.g.gy[1])
         self.assertEqual([21, 18], self.gs.life)
-        """
-        Damage Proposed Event DamageProposedEvent(source=AXELROD GUNNARSON (5/5) TRAMPLE, target=AIR ELEMENTAL (4/4) FLYING, amt=4, remaining=4, prevented=0, is_combat=True)
-        Damage Resolved Event DamageResolvedEvent(source=AXELROD GUNNARSON (5/5) TRAMPLE, amt=4, target=AIR ELEMENTAL (4/4) FLYING, is_combat=True)
-        ZeroToughnessSBR calls gs.pile_mgr.destroy() for AIR ELEMENTAL (4/4) FLYING <-- this shouldn't happen here ... it still needs to deal its damage to AG
-        Entering destroy() for AIR ELEMENTAL (4/4) FLYING
-        Emitting DiesEvent, possible responder Axelrod Gunnarson's AxelrodGunnarson
-        Increasing player #0's life by 1. Life is now at [21, 20]
-        Damage Proposed Event DamageProposedEvent(source=AXELROD GUNNARSON (5/5) TRAMPLE, target=1, amt=1, remaining=1, prevented=0, is_combat=False)
-        Axelrod Gunnarson deals 1 damage to player #1. Life is now at [21, 19]
-        Damage Resolved Event DamageResolvedEvent(source=AXELROD GUNNARSON (5/5) TRAMPLE, amt=1, target=1, is_combat=False)
-        ZeroToughnessSBR calls gs.pile_mgr.destroy() for AIR ELEMENTAL (4/4) FLYING <--- why is this SBR being called again !!!!
-        """
 
 
 if __name__ == '__main__':

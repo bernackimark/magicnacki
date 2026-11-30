@@ -2,8 +2,11 @@ import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.ability_pipeline_support import SelectXAction2
+from models.actions.cast import CastWithNoSpellEffect
+from models.cost import SacCardCost
+from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
-from models.constants import Zone
+from models.constants import Zone, KW
 from tests.setup_helpers import TestGame
 
 
@@ -14,6 +17,20 @@ class TestCardsD(unittest.TestCase):
 
     def test_dakkon_blackblade(self):
         """Dakkon Blackblade's power and toughness are each equal to the number of lands you control."""
+        mountain = self.g.battlefield('mountain')
+        self.g.battlefield('birds-of-paradise')
+        taiga = self.g.battlefield('taiga')
+        self.g.battlefield('forest', owner=1)
+        card = self.g.battlefield('dakkon-blackblade')
+
+        self.assertEqual((2, 2), (card.power, card.toughness))
+
+        self.gs.pile_mgr.destroy(mountain)
+        self.assertEqual((1, 1), (card.power, card.toughness))
+
+        self.gs.pile_mgr.destroy(taiga)
+        self.assertEqual(0, card.toughness)
+        self.assertIn(card, self.g.gy[0])
 
     def test_damping_field(self):
         """Players can't untap more than one artifact during their untap steps."""
@@ -68,33 +85,158 @@ class TestCardsD(unittest.TestCase):
 
     def test_dark_heart_of_the_wood(self):
         """Sacrifice a Forest: You gain 3 life."""
+        card = self.g.battlefield('dark-heart-of-the-wood')
+        forest = self.g.battlefield('forest')
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                               selected_extra_costs=[SacCardCost(selected_card=forest)])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual(23, self.gs.life[0])
+        self.assertIn(forest, self.g.gy[0])
 
     def test_dark_ritual(self):
         """Add {BBB}."""
+        card = self.g.hand('dark-ritual')
+        self.g.mana('B')
+        self.g.cast_and_accept(card, eff_spec=card.abilities[0], add_lots_of_mana=False)
+        self.assertEqual(3, self.gs.mana_pools[0].available_mana['B'])
 
     def test_dark_sphere(self):
         """{T}, sac DS: The next time a source of your choice would deal damage to you this turn, prevent it // 2"""
+        card = self.g.battlefield('dark-sphere')
+        damager = self.g.battlefield('shivan-dragon', owner=1)  # 5/5
+
+        self.g.next_turn(True)
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[damager],
+                               selected_extra_costs=[SacCardCost(selected_card=card)])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertIn(card, self.g.gy[0])
+
+        self.gs.combat_mgr.create_combat(damager)
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertEqual(18, self.gs.life[0],
+                         "dark-sphere definition is wrong & needs its own effect class; no current way to handle //2")
 
     def test_darkness(self):
         """Prevent all combat damage that would be dealt this turn."""
+        card = self.g.hand('darkness')
+        attacker = self.g.battlefield('serra-angel', owner=1)  # 4/4
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.mana('R', owner=1)
+
+        # prevent combast damage
+        self.g.next_turn(True)
+        self.g.cast_and_accept(card, eff_spec=card.abilities[0])
+        self.gs.combat_mgr.create_combat(attacker)
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertEqual(20, self.gs.life[0])
+
+        # allow through non-combat damage
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1, False)
+        self.assertEqual(17, self.gs.life[0])
 
     def test_davenant_archer(self):
         """{T}: This creature deals 1 damage to target attacking or blocking creature."""
+        card = self.g.battlefield('davenant-archer')
+        attacker = self.g.battlefield('scryb-sprites', owner=1)
+
+        self.g.next_turn(True)
+        eff_spec = card.activated_abilities[0].eff_spec
+        self.assertNotIn(attacker, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
+        self.gs.combat_mgr.create_combat(attacker)
+        self.assertIn(attacker, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
+
+        eff_spec.effect.resolve(self.gs, card, attacker)
+        self.assertIn(attacker, self.g.gy[1])
+
+        # extra test on combat manager to ensure a creature killed before combat damage doesn't deal its damage
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertEqual(20, self.gs.life[0])
 
     def test_deadfall(self):
         """Creatures with forestwalk can be blocked as though they didn't have forestwalk."""
+        card = self.g.battlefield('deadfall')
+        self.g.mana('G')
+        attacker = self.g.battlefield('savannah-lions')  # 2/1
+        attacker.modifiers.append(KWAMod(s=attacker, item=KW.FORESTWALK))
+        blocker = self.g.battlefield('monss-goblin-raiders')
+
+        self.g.next_turn(True)
+        self.assertTrue(self.gs.perm_querier.can_block(blocker, attacker))
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertFalse(self.gs.perm_querier.can_block(blocker, attacker))
 
     def test_deathgrip(self):
         """{BB}: Counter target green spell."""
+        card = self.g.battlefield('deathgrip')
+        self.g.mana('BB')
+        non_green = self.g.hand('sol-ring', owner=1)
+        green = self.g.hand('grizzly-bears', owner=1)
+        self.g.mana('RRGG', owner=1)
+
+        # push green spell & non-green spell onto stack
+        CastWithNoSpellEffect(1, self.gs, non_green).play()
+        CastWithNoSpellEffect(1, self.gs, green).play()
+
+        # validate that the green -- and non the non-green spell -- can be targeted
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertNotIn(non_green, [spell.source for spell in targets])  # type: ignore
+        self.assertIn(green, [spell.source for spell in targets])  # type: ignore
+
+        # push deathgrip (countering the green spell) onto the stack
+        card_pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[targets[0]])
+        card_pipe.advance()
+
+        # resolve the stack & validate sol-ring was not countered but grizzly-bears was
+        self.g.resolve_stack()
+        self.assertIn(green, self.g.gy[1])
+        self.assertIn(non_green, self.gs.boards[1])
 
     def test_deathlace(self):
         """Target spell or permanent becomes black"""
+        card = self.g.hand('deathlace')
+        target = self.g.battlefield('aisling-leprechaun', owner=1)  # Green
+        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.assertEqual(['B'], target.colors)
 
     def test_death_ward(self):
         """Regenerate target creature."""
+        card = self.g.hand('death-ward')
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        target = self.g.battlefield('grizzly-bears')
+        self.g.mana('W')
+        self.g.mana('R', owner=1)
+
+        bolt_pipe = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[target])
+        bolt_pipe.advance()
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[target])
+        pipe.advance()
+        pipe.resolve_ability()
+        bolt_pipe.resolve_ability()
+        self.assertIn(target, self.gs.boards[0])
+        self.assertEqual(0, card.damage_received_this_turn)
 
     def test_deep_water(self):
         """{U}: Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type."""
+        card = self.g.battlefield('deep-water')
+        island = self.g.battlefield('island')  # used to pay for the activated ability
+        mountain = self.g.battlefield('mountain')
+        opp_mountain = self.g.battlefield('mountain', owner=1)
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertTrue(island.is_tapped)
+        self.assertEqual(['U'], mountain.mana_produced)
+        self.assertEqual(['R'], opp_mountain.mana_produced)
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['U'],
+                         "ManaPool.available_mana doesn't yet know about mana alterations")
+
+        self.g.next_turn()
+        self.assertEqual(['R'], mountain.mana_produced)
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['R'])
 
     def test_demonic_hordes(self):
         """... At your upkeep, pay {BBB} or tap this creature and sacrifice a land of an opponent's choice"""
@@ -145,6 +287,19 @@ class TestCardsD(unittest.TestCase):
 
     def test_demonic_tutor(self):
         """Search your library for a card, put that card into your hand, then shuffle."""
+        card = self.g.hand('demonic-tutor')
+        second_card = self.gs.pile_mgr.libraries[0][1]
+        lib_ids = (c.id_ for idx, c in enumerate(self.gs.pile_mgr.libraries[0]) if idx != 1)  # for later comparison
+
+        self.g.cast_and_accept(card, eff_spec=card.abilities[0])
+        tutor_second_card = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(tutor_second_card)
+
+        self.assertIn(second_card, self.gs.hands[0])
+        self.assertIsNone(self.gs.pending_choice)
+
+        shuffled_lib_ids = (c.id_ for c in self.gs.pile_mgr.libraries[0])
+        self.assertNotEqual(lib_ids, shuffled_lib_ids)
 
     def test_desert(self):
         """{T}: Add {C}. {T}: D deals 1 damage to target attacker. Activate only during the end of combat step."""
