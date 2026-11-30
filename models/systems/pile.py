@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from models.constants import KW, Zone
 from models.events_all import ZoneChangeEvent, DiesEvent, DiscardEvent, DrawCardEvent, CanRegenerateQueryEvent, \
-    DrawCardAllowedQueryEvent
+    DrawCardAllowedQueryEvent, StateBasedEvent
 from models.game_card.modifiers import RegenerationMod
 
 if TYPE_CHECKING:
@@ -95,6 +95,9 @@ class PileManager:
         self._gs.turn_mgr.cards_that_died.append(card)
         print(f'{card} is destroyed')
         self._gs.game_history.append_non_action(self._gs, card=card, text=f'{card} is destroyed')
+
+        self._gs.event_mgr.emit(StateBasedEvent())
+        # this may need to go at the end of all movement methods (but not in .move_card(), it may reintroduce recursion)
 
     def sacrifice(self, card: GameCard):
         """In MTG Rules, a scarificed card does count as dying, since 'dying' is just short for 'goes to the graveyard';
