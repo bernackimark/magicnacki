@@ -1,0 +1,402 @@
+import unittest
+
+from models.actions.ability_pipeline import AbilityPipeline
+from models.actions.ability_pipeline_support import AbilityAction
+from models.game_card.counter_tokens import HUNGER
+from models.events_all import UpkeepEvent
+from models.systems.phase import Phase
+from tests.setup_helpers import TestGame
+
+
+class TestCardsF(unittest.TestCase):
+    def setUp(self):
+        self.g = TestGame()
+        self.gs = self.g.gs
+
+    def test_fallen_angel(self):
+        """Flying Sacrifice a creature: This creature gets +2/+1 until end of turn."""
+
+    def test_falling_star(self):
+        """Flip FS onto the playing area from >= 1 ft. FS deals 3 damage to each creature it lands on.
+        Tap all creatures dealt damage by FS. If FS doesn't turn completely over at least once, it has no effect."""
+
+    def test_false_orders(self):
+        """Cast this spell only during the declare blockers step.
+        Remove target creature defending player controls from combat.
+        Creatures it was blocking that had become blocked by only that creature this combat become unblocked.
+        You may have it block an attacking creature of your choice."""
+
+    def test_farmstead(self):
+        """Host has 'At your upkeep, you may pay {WW} to gain 1 life.'"""
+
+    def test_fastbond(self):
+        """You may play any number of lands on each of your turns.
+        For any land after the first in a turn, F deals 1 damage to you."""
+        self.g.clear_hands()
+        card = self.g.hand('fastbond')
+        self.g.mana('G')
+        forest = self.g.hand('forest')
+        island = self.g.hand('island')
+        plains = self.g.hand('plains')
+
+        self.g.next_turn()
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipeline.advance()
+        pipeline.resolve_ability()
+
+        self.g.cast_and_accept(forest, add_lots_of_mana=False)
+        self.assertEqual(20, self.gs.life[0])
+        self.assertTrue(self.gs.perm_querier.can_cast(island, 0))
+
+        self.g.cast_and_accept(island, add_lots_of_mana=False)
+        self.assertEqual(19, self.gs.life[0])
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertFalse(self.gs.perm_querier.can_cast(plains, 0))
+
+    def test_fasting(self):
+        """At your upkeep, put a hunger counter on F. Destroy F if it has >=5 hunger counters.
+        If you would begin your draw step, you may skip that step instead to gain 2 life.
+        When you draw a card, destroy F."""
+        card = self.g.battlefield('fasting')
+        self.gs.event_mgr.emit(UpkeepEvent(0))
+        self.assertEqual(1, card.counters.get_count(HUNGER))
+        skip_draw_gain_life = self.gs.pending_choice.get_actions()[0]
+        skip_draw_gain_life.play()
+
+        self.g.next_turn()
+        self.assertEqual(7, len(self.gs.pile_mgr.hands[0]))
+        self.assertEqual(22, self.gs.life[0])
+
+        self.gs.event_mgr.emit(UpkeepEvent(0))
+        do_not_skip_draw = self.gs.pending_choice.get_actions()[1]
+        do_not_skip_draw.play()
+        self.gs.phase_mgr.set_phase(Phase.DRAW)
+        self.assertEqual(8, len(self.gs.pile_mgr.hands[0]))
+        self.assertIn(card, self.g.gy[0])
+
+    def test_fear(self):
+        """Host has fear (It can't be blocked except by artifact creatures and/or black creatures.)"""
+
+    def test_feedback(self):
+        """At host's upkeep, F deals 1 damage to that player."""
+
+    def test_feint(self):
+        """Tap all creatures blocking target attacking creature.
+        Prevent all combat damage that would be dealt this turn by that creature and each creature blocking it."""
+
+    def test_feldons_cane(self):
+        """Shuffle your graveyard into your library"""
+        card = self.g.battlefield('feldons-cane')
+        aa = card.activated_abilities[0]
+        gy1 = self.g.graveyard('lightning-bolt')
+        gy2 = self.g.graveyard('ball-lightning')
+        self.gs.pile_mgr.libraries[0].clear()
+        self.g.activate_ability(aa)
+        self.assertIn(gy1, self.gs.pile_mgr.libraries[0])
+        self.assertEqual(0, len(self.g.gy[0]))
+
+    def test_fellwar_stone_1(self):
+        """{T}: Add one mana of any color that a land an opponent controls could produce"""
+        fellwar_stone = self.g.battlefield('fellwar-stone')
+        self.g.battlefield('plains', owner=1)
+        fellwar_stone.activated_abilities[0].eff_spec.effect.resolve(self.gs, fellwar_stone, None)  # type: ignore
+        self.assertEqual(1, len(self.gs.pending_choice.get_actions()))
+
+    def test_fellwar_stone_2(self):
+        """{T}: Add one mana of any color that a land an opponent controls could produce"""
+        fellwar_stone = self.g.battlefield('fellwar-stone')
+        self.g.battlefield('birds-of-paradise', owner=1)
+        fellwar_stone.activated_abilities[0].eff_spec.effect.resolve(self.gs, fellwar_stone, None)  # type: ignore
+        self.assertEqual(5, len(self.gs.pending_choice.get_actions()))
+
+    def test_festival(self):
+        """Cast this spell only during an opponent's upkeep. Creatures can't attack this turn."""
+        card = self.g.hand('festival')
+        self.g.mana('WWWW')
+        self.assertNotIn(card, [a.source for a in self.gs.available_actions_from_hand()
+                                if isinstance(a, AbilityPipeline)])
+        attacker = self.g.battlefield('grizzly-bears', owner=1)
+        self.g.next_turn(True)
+
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertFalse(self.gs.perm_querier.can_attack(attacker))
+
+    def test_field_of_dreams(self):
+        """Players play with the top card of their libraries revealed"""
+        card = self.g.battlefield('field-of-dreams')
+        self.g.resolve_spell(card)
+        top_card = self.gs.pile_mgr.libraries[0][0]
+        self.assertTrue(top_card.is_face_up)
+        self.gs.pile_mgr.draw(0)
+        top_card = self.gs.pile_mgr.libraries[0][0]
+        self.assertTrue(top_card.is_face_up)
+
+    def test_fire_and_brimstone(self):
+        """Fire and Brimstone deals 4 damage to target player who attacked this turn and 4 damage to you."""
+
+    def test_fire_drake(self):
+        """Flying {R}: This creature gets +1/+0 until end of turn. Activate only once each turn."""
+
+    def test_fire_sprites(self):
+        """Flying {G}, {T}: Add {R}."""
+
+    def test_fireball_one_target(self):
+        """This spell costs {1} more to cast for each target beyond the first.
+        F deals X damage divided evenly, rounded down, among any number of targets."""
+        card = self.g.hand('fireball')  # XR
+        self.g.mana('RRR')
+        bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2, targets=[bears])
+        pipeline.advance()
+        pipeline.resolve_ability()
+        self.assertIn(bears, self.g.gy[1])
+
+    def test_fireball_multi_target(self):
+        """This spell costs {1} more to cast for each target beyond the first.
+        F deals X damage divided evenly, rounded down, among any number of targets."""
+        card = self.g.hand('fireball')  # XR
+        self.g.mana('R' * 6)
+        bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+        lions = self.g.battlefield('savannah-lions', owner=1)  # 2/1
+
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=4, targets=[bears, lions])
+        pipeline.advance()
+        pipeline.resolve_ability()
+        self.assertIn(lions, self.g.gy[1])
+        self.assertIn(bears, self.g.gy[1])
+        self.assertEqual(0, len(self.gs.card_filter.on_player_board(0).untapped().mountains().result()))
+
+    def test_fireball_couldnt_pay_the_1_extra(self):
+        """This spell costs {1} more to cast for each target beyond the first.
+        F deals X damage divided evenly, rounded down, among any number of targets."""
+        # Casting uses the R and x=4, tapping all lands; since there is no mana to pay the extra {1}; spell fizzles
+        card = self.g.hand('fireball')  # XR
+        self.g.mana('R' * 5)
+        bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+        lions = self.g.battlefield('savannah-lions', owner=1)  # 2/1
+
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=4, targets=[bears, lions])
+        pipeline.advance()
+        pipeline.resolve_ability()
+        self.assertNotIn(lions, self.g.gy[1])
+        self.assertNotIn(bears, self.g.gy[1])
+        self.assertEqual(0, len(self.gs.card_filter.on_player_board(0).untapped().mountains().result()))
+
+    def test_firebreathing(self):
+        """Enchant creature {R}: Enchanted creature gets +1/+0 until end of turn."""
+
+    def test_firestorm_phoenix(self):
+        """If this card would die, bounce it instead; it cannot be re-summoned this turn"""
+        self.gs.hands[0].clear()
+        card = self.g.battlefield('firestorm-phoenix')  # 3/2
+        bolt = self.g.hand('lightning-bolt')
+        self.g.mana('RRRRRRRRRRRRR')
+        self.g.cast_and_accept(bolt, card, bolt.abilities[0])
+        self.assertIn(card, self.gs.hands[0])
+        self.assertFalse(any(a.source is card for a in self.gs.available_actions_from_hand()))
+
+        self.g.next_turn()
+        self.assertTrue(any(a.source is card for a in self.gs.available_actions_from_hand()))
+
+    def test_fishliver_oil(self):
+        """Host has islandwalk"""
+
+    def test_fissure(self):
+        """Destroy target creature or land. It can't be regenerated."""
+
+    def test_flash_counter(self):
+        """Counter target instant spell."""
+
+    def test_flash_flood(self):
+        """Choose one - * Destroy target red permanent. * Return target Mountain to its owner's hand."""
+
+    def test_flashfires(self):
+        """Destroy all Plains."""
+
+    def test_flight(self):
+        """Enchant creature Enchanted creature has flying."""
+
+    def test_flood(self):
+        """{UU}: Tap target creature without flying."""
+
+    def test_floral_spuzzem(self):
+        """Whenever FS attacks & isn't blocked, you may destroy target opp artifact & FS assigns no combat damage EOT"""
+
+    def test_flying_carpet(self):
+        """{2}, {T}: Target creature gains flying until end of turn."""
+
+    def test_fog(self):
+        """Prevent all combat damage this turn"""
+        card = self.g.hand('fog')
+        attacker = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+        bolt = self.g.hand('lightning-bolt', owner=1)
+
+        self.g.next_turn(True)
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertTrue(self.g.card_has_a_registered_listener(card))
+        self.g.combat(attacker, None)
+        self.assertEqual(20, self.gs.life[0])
+
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], owner=1)
+        self.assertEqual(17, self.gs.life[0])  # doesn't prevent non-combat damage
+
+        self.g.next_turn()
+        self.g.combat(attacker, None)
+        self.assertEqual(15, self.gs.life[0])  # effect wears off EOT
+
+    def test_force_of_nature(self):
+        """At your upkeep, this creature deals 8 damage to you unless you pay {GGGG}"""
+        self.g.battlefield('force-of-nature')
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual(12, self.gs.life[0])
+
+        self.g.mana('GGGGG')  # five forests
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_gggg = self.gs.pending_choice.get_actions()[0]
+        pay_gggg.play()
+        self.assertEqual(1, len([c for c in self.gs.pile_mgr.boards[0]
+                                 if c.props.slug == 'forest' and not c.is_tapped]))
+
+    def test_force_spike_1(self):
+        """Counter target spell unless its controller pays {1} ... This is the counter test"""
+        card = self.g.hand('force-spike')
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.mana('U')
+        self.g.mana('RR', owner=1)
+
+        bolt_pipeline = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[0])
+        bolt_pipeline.advance()
+        self.assertIn(bolt_pipeline, [a.pipeline for a in self.gs.action_stack.actions if isinstance(a, AbilityAction)])
+        bolt_stack_action = next(a for a in self.gs.action_stack.actions)
+
+        card_pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[bolt_stack_action])
+        card_pipeline.advance()
+        card_pipeline.resolve_ability()
+        allow_bolt_countered = self.gs.pending_choice.get_actions()[1]
+        allow_bolt_countered.play()
+        self.assertTrue(20, self.gs.life[1])
+        self.assertTrue(self.gs.pending_choice is None)
+
+    def test_force_spike_2(self):
+        """Counter target spell unless its controller pays {1} ... This is the pay mana test"""
+        card = self.g.hand('force-spike')
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.mana('U')
+        self.g.mana('RR', owner=1)
+
+        bolt_pipeline = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[0])
+        bolt_pipeline.advance()
+        self.assertIn(bolt_pipeline, [a.pipeline for a in self.gs.action_stack.actions if isinstance(a, AbilityAction)])
+        bolt_stack_action = next(a for a in self.gs.action_stack.actions)
+
+        card_pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[bolt_stack_action])
+        card_pipeline.advance()
+        card_pipeline.resolve_ability()
+        pay_mana_to_prevent_counter = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(pay_mana_to_prevent_counter)
+
+        # Force Spike is gone; Lightning Bolt remains.
+        self.assertTrue(any(a.source is bolt for a in self.gs.action_stack.actions))
+        self.assertFalse(any(a.source is card for a in self.gs.action_stack.actions))
+
+        # Both players pass priority.
+        self.gs.get_available_actions(self.gs.action_on_idx)[0].play()
+        self.gs.get_available_actions(self.gs.action_on_idx)[0].play()
+
+        self.assertEqual(17, self.gs.life[0])
+        self.assertIsNone(self.gs.pending_choice)
+
+    def test_forcefield(self):
+        """{1}: The next time an unblocked creature of your choice would deal combat damage to you this turn,
+        prevent all but 1 of that damage"""
+        ff = self.g.battlefield('forcefield', owner=1)
+        self.g.mana('U', owner=1)
+        attacker = self.g.battlefield('grizzly-bears')  # 2/2
+        self.gs.combat_mgr.create_combat(attacker)
+        self.g.activate_ability(ff.activated_abilities[0], attacker, 1)
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertEqual(19, self.gs.life[1])
+
+    def test_forethought_amulet(self):
+        """At your upkeep, pay {3} or sac FA. If an instant or sorcery source would deal >=3 damage to you,
+        it deals 2 damage to you instead."""
+        card = self.g.battlefield('forethought-amulet')
+        self.g.mana('UUUUUUUU')
+        self.gs.event_mgr.emit(UpkeepEvent(0))
+        pay_mana = self.gs.pending_choice.get_actions()[0]
+        pay_mana.play()
+
+        self.g.next_turn(True)
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], owner=1)
+        self.assertEqual(18, self.gs.life[0])
+
+        self.g.next_turn(True)
+        self.gs.event_mgr.emit(UpkeepEvent(0))
+        sac_fa = self.gs.pending_choice.get_actions()[1]
+        sac_fa.play()
+        self.assertIn(card, self.g.gy[0])
+
+    def test_fountain_of_youth(self):
+        """{2}, {T}: You gain 1 life."""
+
+    def test_frankensteins_monster(self):
+        """As FM enters, exile X creatures from your gy. If you can't, put FM into in gy instead of battlefield. X >= 0.
+        For each creature card exiled this way, this creature enters with a +2/+0, +1/+1, or +0/+2 counter on it."""
+        card = self.g.hand('frankensteins-monster')  # 0/1
+        c1 = self.g.graveyard('savannah-lions')
+        c2 = self.g.graveyard('tundra-wolves')
+        self.g.mana('BBBB')
+
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2)
+        pipeline.advance()
+        pipeline.resolve_ability()
+
+        reanimate_c1 = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(reanimate_c1)
+        add_0_2 = self.gs.pending_choice.get_actions()[-1]
+        self.gs.choice_mgr.choose(add_0_2)
+        reanimate_c2 = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(reanimate_c2)
+        add_1_1 = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(add_1_1)
+
+        self.assertIn(c1, self.gs.boards[0])
+        self.assertIn(c2, self.gs.boards[0])
+        self.assertEqual((1, 4), (card.power, card.toughness))
+        self.assertIsNone(self.gs.pending_choice)
+
+    def test_frankensteins_monster_x_eq_0(self):
+        """As FM enters, exile X creatures from your gy. If you can't, put FM into in gy instead of battlefield. X >= 0.
+        For each creature card exiled this way, this creature enters with a +2/+0, +1/+1, or +0/+2 counter on it."""
+        card = self.g.hand('frankensteins-monster')  # 0/1
+        self.g.mana('BB')
+
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=0)
+        pipeline.advance()
+        pipeline.resolve_ability()
+        self.assertEqual((0, 1), (card.power, card.toughness))
+        self.assertIn(card, self.gs.boards[0])
+
+    def test_frankensteins_monster_cant_exile_x(self):
+        """As FM enters, exile X creatures from your gy. If you can't, put FM into in gy instead of battlefield ... """
+        card = self.g.hand('frankensteins-monster')  # 0/1
+        self.g.mana('BBBB')
+
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2)
+        pipeline.advance()
+        pipeline.resolve_ability()
+        self.assertIn(card, self.g.gy[0])
+
+    def test_frozen_shade(self):
+        """{B}: This creature gets +1/+1 until end of turn."""
+
+    def test_fungusaur(self):
+        """Whenever this creature is dealt damage, put a +1/+1 counter on it."""
+
+
+if __name__ == '__main__':
+    unittest.main()
+
