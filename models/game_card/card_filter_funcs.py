@@ -136,7 +136,7 @@ class CF:
 
     @staticmethod
     def black_spells():
-        return lambda gs, s: [s for s in gs.action_stack.spells if s.card.is_black]
+        return lambda gs, s: [spell for spell in gs.action_stack.spells if spell.source.is_black]
 
     @staticmethod
     def blockers():
@@ -160,7 +160,7 @@ class CF:
 
     @staticmethod
     def blue_spells():
-        return lambda gs, s: [s for s in gs.action_stack.spells if s.card.is_blue]
+        return lambda gs, s:[spell for spell in gs.action_stack.spells if spell.source.is_blue]
 
     @staticmethod
     def cards():
@@ -190,7 +190,7 @@ class CF:
 
     @staticmethod
     def creature_spells():
-        return lambda gs, s: [s for s in gs.action_stack.spells if s.card.is_creature]
+        return lambda gs, s: [spell for spell in gs.action_stack.spells if spell.source.is_creature]
 
     @staticmethod
     def creatures_in_all_graveyards():
@@ -318,7 +318,7 @@ class CF:
 
     @staticmethod
     def green_spells():
-        return lambda gs, s: [s for s in gs.action_stack.spells if s.card.is_green]
+        return lambda gs, s: [spell for spell in gs.action_stack.spells if spell.source.is_green]
 
     @staticmethod
     def host():
@@ -338,7 +338,7 @@ class CF:
 
     @staticmethod
     def instant_spells():
-        return lambda gs, s: [s for s in gs.action_stack.spells if s.card.is_instant]
+        return lambda gs, s: [spell for spell in gs.action_stack.spells if spell.source.is_instant]
 
     @staticmethod
     def islands():
@@ -521,7 +521,7 @@ class CF:
 
     @staticmethod
     def red_spells():
-        return lambda gs, s: [s for s in gs.action_stack.spells if s.card.is_red]
+        return lambda gs, s: [spell for spell in gs.action_stack.spells if spell.source.is_red]
 
     @staticmethod
     def sand_warriors():
@@ -533,7 +533,7 @@ class CF:
 
     @staticmethod
     def sorcery_spells():
-        return lambda gs, s: [s for s in gs.action_stack.spells if s.card.is_sorcery]
+        return lambda gs, s: [spell for spell in gs.action_stack.spells if spell.source.is_sorcery]
 
     @staticmethod
     def spells():
