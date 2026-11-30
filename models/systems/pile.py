@@ -10,6 +10,7 @@ from models.game_card.modifiers import RegenerationMod
 if TYPE_CHECKING:
     from models.game_card.game_card import GameCard
     from game_state import GameState
+    from models.effects.base import Listener
 
 class PileManager:
     """Handles card location & movement across piles"""
@@ -49,9 +50,6 @@ class PileManager:
         if emit_zone_event:
             self._gs.event_mgr.emit(ZoneChangeEvent(card, from_zone, to_zone, cause))
 
-        # Post-move hooks
-        # self._after_zone_change(card, from_zone, to_zone)
-
     def destroy(self, card: GameCard, allow_regeneration: bool = True):
         print('Entering destroy() for', card)
         # ask replacement system if destruction is prevented
@@ -74,10 +72,22 @@ class PileManager:
                     print(f'{card} is regenerated')
                     return
 
-        self._gs.event_mgr.emit(DiesEvent(card))
+        # capture any death triggers for this card here, because they will be gone after moved to GY
+        death_triggers: list[Listener] = [entry.effect for entry in
+                                          self._gs.event_mgr.event_listeners.get(DiesEvent, []) if entry.source is card]
+
         if card.zone != Zone.BATTLEFIELD:
             return  # a DiesEvent Listener may have sent the card somewhere else
+
         self.move_card(card, Zone.GRAVEYARD, cause="destroy")
+
+        # emitting after the listeners have been removed prevents recursion issues (ex: axelrod-gunnarson)
+        self._gs.event_mgr.emit(DiesEvent(card))
+
+        # process the captured death triggers
+        for death_trigger in death_triggers:
+            death_trigger.on_event(self._gs, card, DiesEvent(card))
+
         self._gs.turn_mgr.cards_that_died.append(card)
         print(f'{card} is destroyed')
         self._gs.game_history.append_non_action(self._gs, card=card, text=f'{card} is destroyed')
@@ -212,4 +222,3 @@ class PileManager:
         card.damage_dealt_this_turn = 0
         card.damage_received_this_turn = 0
         card.clear_all_mods()
-        # self._gs.event_mgr.emit(StateBasedEvent())
