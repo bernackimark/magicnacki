@@ -288,7 +288,7 @@ MAP: dict[str, list[EffSpec]] = {
     'diabolic-machine': [Activated('3', Regenerate(CF.self()))],
     'diamond-valley': [Activated('T', DiamondValley(), extra_costs=[SacCardCost(CF.your_creatures())])],
     'dingus-egg': [GenTrig(On(ZoneChangeEvent).where(EC().from_board().to_gy().card_is_land()).
-                           then(DealDamage(2, ET.event_card_owner())))],
+                           then(DealDamage(2)).t(ET.event_card_owner()))],
     'disharmony': [Spell(Disharmony(), CF.attackers(), allowed_phases=[Phase.DECLARE_COMBAT, Phase.DECLARE_ATTACKERS])],
     'disintegrate': [Spell(Disintegrate(), CF.all_creatures_and_players())],
     'disrupting-scepter': [Activated('3T', Discard(), CF.all_players(), allowed_p_turn_func=CF.owner())],
