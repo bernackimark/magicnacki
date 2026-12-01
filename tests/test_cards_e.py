@@ -1,5 +1,8 @@
 import unittest
 
+from models.actions.ability_pipeline import AbilityPipeline
+from models.constants import KW
+from models.game_card.modifiers import KWAMod
 from tests.setup_helpers import TestGame
 
 
@@ -8,18 +11,105 @@ class TestCardsE(unittest.TestCase):
         self.g = TestGame()
         self.gs = self.g.gs
 
-    def test_earthbind(self):
+    def test_earthbind_host_has_flying(self):
         """When E ETB, if host has flying, E deals 2 damage to host and E gains 'Host loses flying.'"""
+        card = self.g.hand('earthbind')
+        host = self.g.battlefield('serra-angel', owner=1)
+        self.g.mana_for(card)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertEqual(2, host.damage_received_this_turn)
+        self.assertNotIn(KW.FLYING, host.keyword_abilities)
+
+    def test_earthbind_host_doesnt_have_flying(self):
+        """When E ETB, if host has flying, E deals 2 damage to host and E gains 'Host loses flying.'"""
+        card = self.g.hand('earthbind')
+        self.g.mana_for(card)
+        host = self.g.battlefield('grizzly-bears', owner=1)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertEqual(0, host.damage_received_this_turn)
+        self.assertNotIn(KW.FLYING, host.keyword_abilities)
+
+        jump = self.g.hand('jump', owner=1)
+        self.g.mana_for(jump)
+        jump_pipe = AbilityPipeline(1, self.gs, jump, jump.abilities[0], targets=[host])
+        jump_pipe.advance()
+        jump_pipe.resolve_ability()
+        self.assertIn(KW.FLYING, host.keyword_abilities)
 
     def test_earthquake(self):
         """Earthquake deals X damage to each creature without flying and each player."""
+        card = self.g.hand('earthquake')  # XR
+        self.g.mana('RRR')
+        flier = self.g.battlefield('ornithopter', owner=1)  # 0/2
+        non_flier = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2)
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertIn(flier, self.gs.boards[1])
+        self.assertIn(non_flier, self.g.gy[1])
+        self.assertEqual([18, 18], self.gs.life)
 
     def test_eater_of_the_dead(self):
         """{0}: If this creature is tapped, exile target creature card from a graveyard and untap this creature."""
+        card = self.g.battlefield('eater-of-the-dead')
+        gy1 = self.g.graveyard('grizzly-bears', owner=1)
+
+        # not tapped; nothing should happen
+        self.g.activate_ability(card.activated_abilities[0], gy1)
+        self.assertIn(gy1, self.g.gy[1])
+        self.assertFalse(card.is_tapped)
+
+        # tapped
+        card.tap()
+        self.g.activate_ability(card.activated_abilities[0], gy1)
+        self.assertIn(gy1, self.gs.exiles[1])
+        self.assertFalse(card.is_tapped)
 
     def test_ebony_horse(self):
-        """Untap target attacking creature you control.
+        """2T: Untap target attacking creature you control.
         Prevent all combat damage that would be dealt to and dealt by that creature EOT."""
+        card = self.g.battlefield('ebony-horse')
+        self.g.mana('UU')
+        attacker = self.g.battlefield('grizzly-bears')
+        blocker = self.g.battlefield('serra-angel', owner=1)
+        non_attacker = self.g.battlefield('scryb-sprites')
+
+        com = self.gs.combat_mgr.create_combat(attacker)
+        com.add_blocker(blocker)
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(attacker, targets)
+        self.assertNotIn(blocker, targets)
+        self.assertNotIn(non_attacker, targets)
+
+        pipe = AbilityPipeline(0, self.gs, card, eff_spec, targets=[attacker])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertFalse(attacker.is_tapped)
+        self.assertEqual(0, attacker.damage_received_this_turn)
+        self.assertEqual(0, attacker.damage_dealt_this_turn)
+        self.assertEqual(0, blocker.damage_received_this_turn)
+        self.assertEqual(0, blocker.damage_dealt_this_turn)
+        self.assertIn(attacker, self.gs.boards[0])
+
+        # only prevents combat damage; bolt gets through
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, attacker, bolt.abilities[0], owner=1)
+        self.assertIn(attacker, self.g.gy[0])
 
     def test_el_hajjaj(self):
         """Whenever this creature deals damage, you gain that much life."""
