@@ -303,9 +303,52 @@ class TestCardsD(unittest.TestCase):
 
     def test_desert(self):
         """{T}: Add {C}. {T}: D deals 1 damage to target attacker. Activate only during the end of combat step."""
+        self.g.clear_hands()
+        card = self.g.battlefield('desert')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['C'])
+        self.gs.get_available_actions(1)[0].play()  # pass priority
+        self.gs.get_available_actions(0)[0].play()  # pass priority
+        card.untap()
+
+        self.g.next_turn(True)
+        attacker = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
+
+        # validate targeting
+        eff_spec = card.activated_abilities[1].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertNotIn(attacker, targets)
+
+        self.gs.combat_mgr.create_combat(attacker)
+        self.gs.combat_mgr.handle_damage_step(False)
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(attacker, targets)
+
+        self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
+        self.gs.action_on_idx = 0
+        self.assertEqual(2, len([a for a in self.gs.get_available_actions(0)
+                                 if hasattr(a, 'description') and 'Activate ability for Desert' in a.description]),
+                         "There is currently no way to set & phase at COMBAT_END w/o auto-prog to SECOND_MAIN")
 
     def test_desert_twister(self):
         """Destroy target permanent."""
+        card = self.g.hand('desert-twister')
+        self.g.mana('GGGGGG')
+        t1 = self.g.battlefield('plains')
+        t2 = self.g.battlefield('sol-ring', owner=1)
+        t3 = self.g.battlefield('scryb-sprites', owner=1)
+        t4 = self.g.battlefield('bad-moon', owner=1)
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(t1, targets)
+        self.assertIn(t2, targets)
+        self.assertIn(t3, targets)
+        self.assertIn(t4, targets)
+
+        self.g.cast_and_accept(card, t4, card.abilities[0])
+        self.assertIn(t4, self.g.gy[1])
 
     def test_detonate(self):
         """Destroy target artifact with MV X (no regen allowed). D deals X damage to that artifact's controller.
@@ -345,12 +388,66 @@ class TestCardsD(unittest.TestCase):
 
     def test_diabolic_machine(self):
         """{3}: Regenerate this creature."""
+        card = self.g.battlefield('diabolic-machine')  # 4/4
+        twister = self.g.hand('desert-twister', owner=1)  # destroy target permanent
+        self.g.mana('WWW')
+        self.g.mana('GGGGGG', owner=1)
+
+        twister_pipe = AbilityPipeline(1, self.gs, twister, twister.abilities[0], targets=[card])
+        twister_pipe.advance()
+        aa_pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec)
+        aa_pipe.advance()
+        aa_pipe.resolve_ability()
+        twister_pipe.resolve_ability()
+
+        self.assertIn(card, self.gs.boards[0])
+        self.assertTrue(card.is_tapped)
+        self.assertIn(twister, self.g.gy[1])
 
     def test_diamond_valley(self):
-        """{T}, Sacrifice a creature: You gain life equal to the sacrificed creature's toughness."""
+        """{T}, Sacrifice a creature: You gain life equal to the sacrificed creature's toughness.
+        (When DV resolves, it checks the sacrificed creature's last known information (LKI) on the battlefield.
+        You gain life = total toughness at the exact moment it was sacrificed—not just its printed base toughness.)"""
+        card = self.g.battlefield('diamond-valley')
+        creature = self.g.battlefield('tundra-wolves')  # 1/1
+        aura = self.g.hand('holy-strength')  # +1/+2
+        self.g.cast_and_accept(aura, creature, aura.abilities[0])
+        self.g.battlefield('crusade')  # +1/+1 global
+        self.assertEqual(4, creature.toughness)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                               selected_extra_costs=[SacCardCost(selected_card=creature)])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual(24, self.gs.life[0],
+                         "Fails because LKI only captures auras & is only used in .destroy(), not .sacrifice()")
 
     def test_dingus_egg(self):
         """Whenever a land is put into a graveyard from the battlefield, DE deals 2 damage to that land's controller."""
+        card = self.g.battlefield('dingus-egg')
+        your_land = self.g.battlefield('island')
+        opp_land = self.g.battlefield('diamond-valley', owner=1)
+        exiled_land = self.g.battlefield('forest')
+
+        self.gs.pile_mgr.destroy(your_land)
+        self.assertEqual([18, 20], self.gs.life,
+                         "Two ZoneChangeEvents raised")
+        """Entering destroy() for ISLAND
+        Emitting ZoneChangeEvent, possible responder Dingus Egg's GenericEventListener
+        Damage Proposed Event DamageProposedEvent(source=DINGUS EGG, target=0, amt=2, remaining=2, prevented=0, is_combat=False)
+        Dingus Egg deals 2 damage to player #0. Life is now at [18, 20]
+        Damage Resolved Event DamageResolvedEvent(source=DINGUS EGG, amt=2, target=0, is_combat=False)
+        Emitting ZoneChangeEvent, possible responder Dingus Egg's GenericEventListener <-- SECOND EVENT RAISED
+        Damage Proposed Event DamageProposedEvent(source=DINGUS EGG, target=0, amt=2, remaining=2, prevented=0, is_combat=False)
+        Dingus Egg deals 2 damage to player #0. Life is now at [16, 20]
+        Damage Resolved Event DamageResolvedEvent(source=DINGUS EGG, amt=2, target=0, is_combat=False)
+        ISLAND is destroyed)"""
+
+        self.gs.pile_mgr.destroy(opp_land)
+        self.assertEqual([18, 18], self.gs.life)
+
+        self.gs.pile_mgr.exile(exiled_land)
+        self.assertEqual([18, 18], self.gs.life)
 
     def test_disharmony(self):
         """Cast this spell only during combat before blockers are declared.
@@ -383,15 +480,53 @@ class TestCardsD(unittest.TestCase):
 
     def test_disrupting_scepter(self):
         """{3}, {T}: Target player discards a card. Activate only during your turn."""
+        self.g.clear_hands()
+        card = self.g.battlefield('disrupting-scepter')
+        self.g.mana('WWW')
+        c1 = self.g.hand('island', owner=1)
+        c2 = self.g.hand('forest', owner=1)
+
+        self.g.activate_ability(card.activated_abilities[0], 1)
+        discard_forest = next(a for a in self.gs.pending_choice.get_actions() if 'FOREST' in a.description.upper())
+        self.gs.choice_mgr.choose(discard_forest)
+        self.assertIn(c2, self.g.gy[1])
+        self.assertIn(c1, self.gs.hands[1])
 
     def test_disenchant(self):
         """Destroy target artifact or enchantment."""
+        card = self.g.hand('disenchant')
+        a = self.g.battlefield('ornithopter', owner=1)
+        e = self.g.battlefield('crusade', owner=1)
+        c = self.g.battlefield('scryb-sprites', owner=1)
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(a, targets)
+        self.assertIn(e, targets)
+        self.assertNotIn(c, targets)
+
+        self.g.cast_and_accept(card, e, card.abilities[0])
+        self.assertIn(e, self.g.gy[1])
 
     def test_divine_offering(self):
         """Destroy target artifact. You gain life equal to its mana value."""
+        card = self.g.hand('divine-offering')
+        target = self.g.battlefield('colossus-of-sardia', owner=1)  # MV = 9
+        card.abilities[0].effect.resolve(self.gs, card, target)
+        self.assertIn(target, self.g.gy[1])
+        self.assertEqual([29, 20], self.gs.life)
 
     def test_divine_transformation(self):
         """Enchant creature Enchanted creature gets +3/+3."""
+        card = self.g.hand('divine-transformation')
+        host = self.g.battlefield('savannah-lions')  # 2/1
+        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.assertEqual((5, 4), (host.power, host.toughness))
+
+        boomerang = self.g.hand('boomerang', owner=1)
+        boomerang.abilities[0].effect.resolve(self.gs, boomerang, card)
+        self.assertEqual((2, 1), (host.power, host.toughness))
 
     def test_drafnas_restoration(self):
         """Put any number of target artifact cards from target player's graveyard atop of their library in ANY ORDER"""
@@ -415,9 +550,28 @@ class TestCardsD(unittest.TestCase):
 
     def test_dragon_engine(self):
         """{2}: This creature gets +1/+0 until end of turn."""
+        card = self.g.battlefield('dragon-engine')  # 1/3
+        self.g.mana('WWWW')
+        self.g.activate_ability(card.activated_abilities[0], card)
+        self.g.activate_ability(card.activated_abilities[0], card)
+        self.assertEqual((3, 3), (card.power, card.toughness))
+
+        self.g.next_turn(True)
+        self.assertEqual((1, 3), (card.power, card.toughness))
 
     def test_dragon_whelp(self):
         """{R}: DW gets +1/+0 until end of turn. If this ability has been activated > 3x EOT, sac DW at end step"""
+        card = self.g.battlefield('dragon-whelp')    # 2/3
+        self.g.mana('RRRR')
+
+        for _ in range(4):
+            pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[card])
+            pipe.advance()
+            pipe.resolve_ability()
+        self.assertEqual((6, 3), (card.power, card.toughness))
+
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertIn(card, self.g.gy[0])
 
     def test_drain_life(self):
         """Spend only black mana on X (at large).
@@ -493,6 +647,31 @@ class TestCardsD(unittest.TestCase):
 
     def test_dream_coat(self):
         """{0}: Host becomes the color or colors of your choice. Activate only once each turn."""
+        # TODO: re-design the approach away from many color combos.  instead resolve then present via choice_mgr.
+        card = self.g.battlefield('dream-coat')
+        host = self.g.battlefield('juggernaut')
+        self.g.attach(card, host)
+        self.assertIs(card.host, host)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[6].eff_spec, targets=[host])  # {('G', 'R')}
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual({'G', 'R'}, set(host.colors))
+
+        self.assertFalse(card.activated_abilities[6].eff_spec.effect.can_activate(self.gs, card))
+        # self.gs.phase_mgr.set_phase(Phase.END_TURN_EFFECTS)  # reset activations this turn
+
+        self.g.next_turn(True)
+        self.assertTrue(card.activated_abilities[6].eff_spec.effect.can_activate(self.gs, card))
+        pipe = AbilityPipeline(0, self.gs, card,
+                               card.activated_abilities[20].eff_spec, targets=[host])  # {('G', 'W', 'B')}
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual({'U', 'R', 'B'}, set(host.colors))
+
+        self.gs.pile_mgr.destroy(host)
+        print(host.colors)
+        raise ValueError()
 
     def test_drop_of_honey(self):
         """At your upkeep, destroy the creature with the least power w/o regen.
@@ -501,19 +680,84 @@ class TestCardsD(unittest.TestCase):
 
     def test_drowned(self):
         """{B}: Regenerate this creature."""
+        card = self.g.battlefield('drowned')
+        self.g.mana('B')
+        self.g.activate_ability(card.activated_abilities[0])
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, card, bolt.abilities[0], 1)
+
+        self.assertIn(card, self.gs.boards[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(0, card.damage_received_this_turn)
 
     def test_drudge_skeletons(self):
         """{B}: Regenerate this creature
         (The next time DS would be destroyed EOT, instead tap it, remove it from combat, and heal all damage on it.)"""
+        card = self.g.battlefield('drudge-skeletons')
+        self.g.mana('B')
+        self.g.activate_ability(card.activated_abilities[0])
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, card, bolt.abilities[0], 1)
+
+        self.assertIn(card, self.gs.boards[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(0, card.damage_received_this_turn)
 
     def test_dust_to_dust(self):
         """Exile two target artifacts."""
+        card = self.g.hand('dust-to-dust')
+        self.g.mana('WWWW')
+        a1 = self.g.battlefield('sol-ring', owner=1)
+        a2 = self.g.battlefield('juggernaut', owner=1)
+        non_a = self.g.battlefield('crusade', owner=1)
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(a1, targets)
+        self.assertIn(a2, targets)
+        self.assertNotIn(non_a, targets)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[a1, a2])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertIn(a1, self.gs.exiles[1])
+        self.assertIn(a2, self.gs.exiles[1])
+        self.assertIn(non_a, self.gs.boards[1])
 
     def test_dwarven_demolition_team(self):
         """{T}: Destroy target Wall."""
+        card = self.g.battlefield('dwarven-demolition-team')
+        wall = self.g.battlefield('wall-of-brambles', owner=1)
+        non_wall = self.g.battlefield('air-elemental', owner=1)
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(wall, targets)
+        self.assertNotIn(non_wall, targets)
+
+        self.g.activate_ability(card.activated_abilities[0], wall)
+        self.assertTrue(card.is_tapped)
+        self.assertIn(wall, self.g.gy[1])
 
     def test_dwarven_song(self):
         """One or more target creatures become red until end of turn."""
+        card = self.g.hand('dwarven-song')
+        self.g.mana('RRRR')
+        t1 = self.g.battlefield('grizzly-bears', owner=1)
+        t2 = self.g.battlefield('ornithopter', owner=1)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[t1, t2])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertEqual(['R'], t1.colors)
+        self.assertEqual(['R'], t2.colors)
+
+        self.g.next_turn(True)
+        self.assertEqual(['G'], t1.colors)
+        self.assertEqual(['C'], t2.colors)
 
     def test_dwarven_warriors(self):
         """{T}: Target creature with power 2 or less can't be blocked this turn"""
@@ -528,6 +772,27 @@ class TestCardsD(unittest.TestCase):
 
     def test_dwarven_weaponsmith(self):
         """{T}, Sacrifice an artifact: Put a +1/+1 counter on target creature. Activate only during your upkeep."""
+        card = self.g.battlefield('dwarven-weaponsmith')
+        target = self.g.battlefield('scryb-sprites')  # 1/1
+        sac = self.g.battlefield('sol-ring')
+
+        # validate allowed phase
+        self.g.next_turn()
+        self.assertEqual(Phase.UNTAP, self.gs.phase_mgr.phase)
+        self.assertFalse(any(a for a in self.gs.get_available_actions(0) if 'Dwarven Weaponsmith' in a.__repr__()))
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertTrue(card.activated_abilities[0].eff_spec.effect.can_activate(self.gs, card))
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[target],
+                               selected_extra_costs=[SacCardCost(selected_card=sac)])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual((2, 2), (target.power, target.toughness))
+        self.assertIn(sac, self.g.gy[0])
+
+        self.g.next_turn()
+        self.assertEqual((2, 2), (target.power, target.toughness))
 
 
 if __name__ == '__main__':
