@@ -631,17 +631,19 @@ class SacSelf(Resolver):
         gs.pile_mgr.sacrifice(source)
 
 class SetColor(Resolver):
-    def __init__(self, colors: str | list[str], expires: str | None = None):
+    def __init__(self, colors: str | list[str], expires: str = ''):
         self.colors = colors
         self.expires = expires
 
     @Resolver.target_required
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
-        old_colors = t.colors.copy()
-        for color in self.colors:
-            t.modifiers.append(ColorMod(s=source, expires=self.expires, add_or_remove='add', item=color))
-        for color in old_colors:
-            t.modifiers.append(ColorMod(s=source, expires=self.expires, add_or_remove='remove', item=color))
+        targets = [t] if not isinstance(t, list) else t
+        for tar in targets:
+            old_colors = tar.colors.copy()
+            for color in self.colors:
+                tar.modifiers.append(ColorMod(s=source, expires=self.expires, add_or_remove='add', item=color))
+            for color in old_colors:
+                tar.modifiers.append(ColorMod(s=source, expires=self.expires, add_or_remove='remove', item=color))
 
 class SetSubType(Resolver):
     """Remove all existing card subtype's and give it a single provided subtype"""
