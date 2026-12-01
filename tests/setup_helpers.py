@@ -94,6 +94,19 @@ class TestGame:
         for color in mana:
             self.battlefield(lookup[color], owner=owner)
 
+    def mana_for(self, card: GameCard) -> None:
+        """A shorthand way of getting lands/available mana onto the battlefield for a given GameCard's casting cost"""
+        lookup = {'B': 'swamp', 'G': 'forest', 'R': 'mountain', 'U': 'island', 'W': 'plains'}
+        owner = card.owner_id
+        for char in card.casting_cost[::-1]:
+            if char in lookup:
+                self.battlefield(lookup[char], owner=owner)
+            elif char.isdigit():
+                for _ in range(int(char)):
+                    self.battlefield('U', owner=owner)
+            else:
+                raise ValueError(".mana_for() doesn't know how to parse", char)
+
     @staticmethod
     def attach(aura: GameCard, host: GameCard) -> None:
         aura.host = host
