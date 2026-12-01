@@ -530,17 +530,17 @@ class Earthbind(Resolver):
     @Resolver.target_required
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
         if KW.FLYING in t.keyword_abilities:
-            gs.apply_damage(source, 2, t.owner_id)
-        t.modifiers.append(KWAMod(s=source, add_or_remove='remove', item=KW.FLYING))
+            gs.apply_damage(source, 2, t)
+            t.modifiers.append(KWAMod(s=source, add_or_remove='remove', item=KW.FLYING))
 
 class EaterOfTheDead(Resolver):
     """If EOTD is tapped, exile target creature card from a graveyard and untap this creature"""
-    def can_activate(self, _: GameState, source: GameCard):
-        return source.is_tapped
 
     @Resolver.target_required
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
-        GraveyardToExile().resolve(gs, source, t)
+        if not source.is_tapped:
+            return
+        gs.pile_mgr.exile(t)
         source.untap()
 
 class EnchantmentAlteration(Resolver):
