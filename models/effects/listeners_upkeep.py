@@ -227,11 +227,8 @@ class ErhnamDjinn(Listener):
         targets = gs.card_filter.on_player_board(flip(s.owner_id)).non_wall_creatures().result()
         if not targets:
             return
-        if len(targets) == 1:
-            targets[0].modifiers.append(KWAMod(item=KW.FORESTWALK, s=s, expires='EOT'))
-            return
-        kwa_mod = KWAMod(s=s, item='Forestwalk')
-        options = [CO(f'Give Forestwalk to {t}', lambda: t.modifiers.append(kwa_mod)) for t in targets]
+        kwa_mod = KWAMod(s=s, item=KW.FORESTWALK)
+        options = [CO(f'Give Forestwalk to {t}', lambda tar=t: tar.modifiers.append(kwa_mod)) for t in targets]
         gs.choice_mgr.queue(ChoiceAction(options))
 
 class ErosionUpkeep(Listener):
