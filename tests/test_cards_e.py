@@ -3,6 +3,7 @@ import unittest
 from models.actions.ability_pipeline import AbilityPipeline
 from models.constants import KW
 from models.game_card.modifiers import KWAMod
+from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
 
@@ -113,27 +114,113 @@ class TestCardsE(unittest.TestCase):
 
     def test_el_hajjaj(self):
         """Whenever this creature deals damage, you gain that much life."""
+        card = self.g.battlefield('el-hajjaj')
+        blocker = self.g.battlefield('scryb-sprites', owner=1)
+
+        self.g.combat(card, blocker)
+        self.assertEqual(20 + card.power, self.gs.life[0])
 
     def test_elder_land_wurm(self):
         """Defender, trample When this creature blocks, it loses defender."""
+        card = self.g.battlefield('elder-land-wurm')
+        attacker = self.g.battlefield('grizzly-bears', owner=1)
+
+        self.g.next_turn()
+        self.assertFalse(self.gs.perm_querier.can_attack(card))
+
+        self.g.next_turn(True)
+        self.g.combat(attacker, card)
+
+        self.g.next_turn(True)
+        self.assertTrue(self.gs.perm_querier.can_attack(card))
 
     def test_elder_spawn(self):
         """At your upkeep, unless you sac an Island, sac ES & it deals 6 damage to you. Red creatures can't block ES"""
+        card = self.g.battlefield('elder-spawn')
+        red = self.g.battlefield('shivan-dragon', owner=1)
+        non_red = self.g.battlefield('grizzly-bears', owner=1)
+        self.g.mana('UU')
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        sac_island = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(sac_island)
+        self.assertEqual(1, len(self.gs.card_filter.islands().in_play().result()))
+
+        self.assertTrue(self.gs.perm_querier.can_block(non_red, card))
+        self.assertFalse(self.gs.perm_querier.can_block(red, card))
+
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        sac_es = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(sac_es)
+        self.assertIn(card, self.g.gy[0])
+        self.assertEqual(14, self.gs.life[0])
 
     def test_electric_eel(self):
         """When EE ETB, it deals 1 damage to you. {RR}: EE gets +2/+0 EOT and deals 1 damage to you."""
+        card = self.g.hand('electric-eel')
+        self.g.mana('RRRR')
+        self.g.cast_and_accept(card, eff_spec=card.abilities[0])
+        self.assertEqual(19, self.gs.life[0])
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(4 + card.props.power, card.power)
+        self.assertEqual(17, self.gs.life[0])
 
     def test_elephant_graveyard(self):
         """{T}: Add {C}. {T}: Regenerate target Elephant."""
+        card = self.g.battlefield('elephant-graveyard')
+        elephant = self.g.battlefield('war-mammoth')
+        non_elephant = self.g.battlefield('grizzly-bears')
+
+        # {T}: Add {C}
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['C'])
+
+        # validate targeting
+        eff_spec = card.activated_abilities[1].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(elephant, targets)
+        self.assertNotIn(non_elephant, targets)
+
+        # {T}: Regenerate target Elephant
+        card.untap()
+        self.g.activate_ability(card.activated_abilities[1], elephant)
+        self.gs.pile_mgr.destroy(elephant)
+        self.assertIn(elephant, self.gs.boards[0])
+        self.assertTrue(elephant.is_tapped)
 
     def test_elven_riders(self):
         """This creature can't be blocked except by Walls and/or creatures with flying."""
+        card = self.g.battlefield('elven-riders')
+        wall = self.g.battlefield('wall-of-brambles', owner=1)
+        flier = self.g.battlefield('serra-angel', owner=1)
+        non_wall_non_flier = self.g.battlefield('grizzly-bears', owner=1)
+
+        block_func = self.gs.perm_querier.can_block
+        self.assertTrue(block_func(wall, card))
+        self.assertTrue(block_func(flier, card))
+        self.assertFalse(block_func(non_wall_non_flier, card))
 
     def test_elves_of_deep_shadow(self):
         """{T}: Add {B}. This creature deals 1 damage to you."""
+        card = self.g.battlefield('elves-of-deep-shadow')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['B'])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(19, self.gs.life[0])
 
     def test_emerald_dragonfly(self):
         """Flying {GG}: This creature gains first strike until end of turn."""
+        card = self.g.battlefield('emerald-dragonfly')
+        self.g.mana('GG')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertIn(KW.FIRST_STRIKE, card.keyword_abilities)
+
+        self.g.next_turn()
+        self.assertNotIn(KW.FIRST_STRIKE, card.keyword_abilities)
 
     def test_enchanted_being(self):
         """"Prevent all combat damage that would be dealt to this creature by enchanted creatures"""
@@ -163,6 +250,24 @@ class TestCardsE(unittest.TestCase):
 
     def test_energy_flux(self):
         """All artifacts have 'At your upkeep, sacrifice this artifact unless you pay {2}.'"""
+        self.g.battlefield('energy-flux')
+        your_artifact = self.g.battlefield('ornithopter')
+        opp_artifact = self.g.battlefield('sol-ring', owner=1)
+        self.g.mana('WW')
+        self.g.mana('WW', owner=1)
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_2 = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(pay_2)
+        self.assertIn(your_artifact, self.gs.boards[0])
+        self.assertEqual(0, self.gs.mana_pools[0].available_mana['W'])
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        sac_ring = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(sac_ring)
+        self.assertIn(opp_artifact, self.g.gy[1])
+        self.assertEqual(2, self.gs.mana_pools[1].available_mana['W'])
 
     def test_energy_tap(self):
         """Tap target untapped creature you control to add an amount of {C} equal to that creature's mana value."""
@@ -174,9 +279,42 @@ class TestCardsE(unittest.TestCase):
 
     def test_erg_raiders(self):
         """At your end step, if ER didn't attack, it deals you 2 damage unless it came under your control this turn."""
+        card = self.g.battlefield('erg-raiders')
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(20, self.gs.life[0])
+
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(18, self.gs.life[0])
+
+        self.g.next_turn()
+        self.g.combat(card, None)
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(18, self.gs.life[0])
 
     def test_erhnam_djinn(self):
         """At your upkeep, target opp non-Wall gains forestwalk until your next upkeep"""
+        card = self.g.battlefield('erhnam-djinn')
+        t1 = self.g.battlefield('grizzly-bears', owner=1)
+        t2 = self.g.battlefield('monss-goblin-raiders', owner=1)
+        illegal = self.g.battlefield('wall-of-air', owner=1)
+
+        # validate targeting
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertTrue(any('GRIZZLY' in a.description for a in self.gs.pending_choice.get_actions()))
+        self.assertTrue(any('GOBLIN' in a.description for a in self.gs.pending_choice.get_actions()))
+        self.assertFalse(any('WALL' in a.description for a in self.gs.pending_choice.get_actions()))
+
+        print('X', self.gs.pending_choice.get_actions())
+        bears_get_forestwalk = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(bears_get_forestwalk)
+        self.assertIn(KW.FORESTWALK, t1.keyword_abilities)
+
+        self.g.next_turn()
+        self.assertIn(KW.FORESTWALK, t1.keyword_abilities)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertNotIn(KW.FORESTWALK, t1.keyword_abilities,
+                         "Need to create a PERPETUAL ED Listener that removes the previously granted Forestwalk")
 
     def test_erosion(self):
         """At host's upkeep, destroy that land unless that player pays {1} or 1 life."""
