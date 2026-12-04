@@ -209,11 +209,12 @@ class EnergyFlux(Listener):
     listens_to = UpkeepEvent
 
     def on_event(self, gs: GameState, source: GameCard, event: UpkeepEvent):
-        for your_artifact in gs.card_filter.on_player_board(event.active_player).artifacts().result():
-            if not gs.mana_pools[event.active_player].can_pay('2'):
+        p_id = event.active_player
+        for your_artifact in gs.card_filter.on_player_board(p_id).artifacts().result():
+            if not gs.mana_pools[p_id].can_pay('2'):
                 gs.pile_mgr.sacrifice(your_artifact)
-            options = [CO(f"Pay {{{'2'}}}", lambda: gs.mana_pools[source.owner_id].pay('2')),
-                       CO(f"Sac {source}", lambda: gs.pile_mgr.sacrifice(source))]
+            options = [CO(f"Pay {{{'2'}}}", lambda: gs.mana_pools[p_id].pay('2')),
+                       CO(f"Sac {your_artifact}", lambda: gs.pile_mgr.sacrifice(your_artifact))]
             gs.choice_mgr.queue(ChoiceAction(options))
 
 class ErhnamDjinn(Listener):
