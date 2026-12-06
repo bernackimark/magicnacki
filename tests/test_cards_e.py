@@ -318,12 +318,38 @@ class TestCardsE(unittest.TestCase):
 
     def test_erosion(self):
         """At host's upkeep, destroy that land unless that player pays {1} or 1 life."""
+        card = self.g.hand('erosion')
+        host = self.g.battlefield('maze-of-ith', owner=1)
+        self.g.mana('W', owner=1)
+        self.g.cast_and_accept(card, host, card.abilities[0])
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertIsNone(self.gs.pending_choice)
+        self.assertEqual([20, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_1_life = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(pay_1_life)
+        self.assertEqual([20, 19], self.gs.life)
+        self.assertEqual(1, self.gs.mana_pools[1].available_mana['W'])
 
     def test_eternal_flame(self):
         """EF deals X damage to opp and roundup(X/2) to you; X = Mountains you control."""
+        card = self.g.hand('eternal-flame')
+        self.g.mana('R' * 5)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual([17, 15], self.gs.life)
 
     def test_eternal_warrior(self):
         """Enchant creature Enchanted creature has vigilance."""
+        card = self.g.hand('eternal-warrior')
+        host = self.g.battlefield('grizzly-bears')
+        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.assertIn(KW.VIGILANCE, host.keyword_abilities)
 
     def test_eureka(self):
         """Both players may take any permanent in their hand and put it directly into play.
@@ -353,12 +379,50 @@ class TestCardsE(unittest.TestCase):
 
     def test_evil_eye_of_orms_by_gore(self):
         """Non-Eye creatures you control can't attack. This creature can't be blocked except by Walls."""
+        card = self.g.battlefield('evil-eye-of-orms-by-gore')
+        other_eye = self.g.battlefield('evil-eye-of-orms-by-gore')
+        non_eye = self.g.battlefield('savannah-lions')
+        wall = self.g.battlefield('wall-of-wood', owner=1)
+        non_wall = self.g.battlefield('scryb-sprites', owner=1)
+
+        self.g.next_turn()
+        can_attack_func = self.gs.perm_querier.can_attack
+        can_block_func = self.gs.perm_querier.can_block
+
+        self.assertTrue(can_attack_func(card))
+        self.assertTrue(can_attack_func(other_eye))
+        self.assertFalse(can_attack_func(non_eye))
+        self.assertTrue(can_block_func(wall, card))
+        self.assertFalse(can_block_func(non_wall, card))
 
     def test_evil_presence(self):
         """Enchant land Enchanted land is a Swamp."""
+        card = self.g.hand('evil-presence')
+        host = self.g.battlefield('taiga', owner=1)  # Mountain Forest
+        self.g.cast_and_accept(card, host, card.abilities[0])
+
+        self.assertIn(host, self.gs.card_filter.swamps().result()[:])
+        self.assertNotIn(host, self.gs.card_filter.mountains().result()[:])
+        self.assertNotIn(host, self.gs.card_filter.forests().result()[:])
+        self.assertEqual(['B'], host.mana_produced)
 
     def test_exorcist(self):
         """{1W}, {T}: Destroy target black creature."""
+        card = self.g.hand('exorcist')
+        black = self.g.battlefield('bog-wraith', owner=1)
+        non_black = self.g.battlefield('savannah-lions', owner=1)
+        black_non_creature = self.g.battlefield('bad-moon', owner=1)
+        self.g.mana('WW')
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertIn(black, targets)
+        self.assertNotIn(non_black, targets)
+        self.assertNotIn(black_non_creature, targets)
+
+        eff_spec.effect.resolve(self.gs, card, black)
+        self.assertIn(black, self.g.gy[1])
 
     def test_eye_for_an_eye(self):
         """The next time a source of your choice would deal damage to you this turn,
