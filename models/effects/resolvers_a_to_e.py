@@ -9,9 +9,9 @@ from models.constants import KW, Zone
 from models.game_card.counter_tokens import STORAGE, SCREAM, MIRE
 from models.effects.base import Resolver, RTarget, ResContext
 from models.effects.listeners_generic import DestroyAtEndStepIfItAttacked, LTBTandem, ExileOnDeath
-from models.effects.listeners_mod_queries import OwnershipModQuery
+from models.effects.listeners_mod_queries import OwnershipModQuery, ManaProdAlter
 from models.effects.listeners_permission import PreventRegenerationEOT
-from models.effects.resolvers_generic import GraveyardToExile, CreateTokenCreature
+from models.effects.resolvers_generic import CreateTokenCreature, SetSubType
 from models.game_card.modifiers import PTMod, KWAMod, SubTypeMod
 from models.utils import flip
 
@@ -617,3 +617,9 @@ class Eureka(Resolver):
         state.current_player = flip(p_id)
         gs.choice_mgr.clear_current()
         self.queue_next_choice(gs, state)
+
+class EvilPresence(Resolver):
+    @Resolver.target_required
+    def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
+        SetSubType('Swamp').resolve(gs, source, t)
+        gs.event_mgr.register(ManaProdAlter('B', lambda gs, s: [t]), source)
