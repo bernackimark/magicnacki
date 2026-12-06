@@ -19,7 +19,7 @@ from ..effects.resolvers_a_to_e import Disharmony, CityOfShadowsAddMana, Banshee
     DrainPower, Berserk, BloodLust, Amnesia, BottleOfSuleiman, ChaosOrb, DiamondValley, Eureka, \
     Crumble, Earthbind, EnchantmentAlteration, DanceOfMany, Disintegrate, CuombajjWitches, Cleansing, \
     DrafnasRestoration, Balance, ChainLightning, Backdraft, AllHallowsEve, AladdinsLamp, DrainLife, Detonate, \
-    CyclopeanTomb
+    CyclopeanTomb, EvilPresence
 from models.effects.resolvers_generic import AddCounter, DealDamage, Destroy, DestroyAll, \
     Regenerate, SacAll, DrawCards, Discard, SetColor, KWAModEffect, GainLife, AddMana, Bounce, Steal, \
     Pump, CreateTokenCreature, RemoveHostAuras, TapCard, UntapCardEffect, UntapCards, RemoveFromCombat, \
@@ -340,7 +340,7 @@ MAP: dict[str, list[EffSpec]] = {
     'eureka': [Spell(Eureka())],
     'evil-eye-of-orms-by-gore': [Static(UnblockableCondition(CF.self(), CF.non_wall_creatures())),
                                  Static(EvilEyeOfOrmsByGoreMyNonEyeNoAttack())],
-    'evil-presence': [Spell(SetSubType('Swamp'), CF.lands())],
+    'evil-presence': [Spell(EvilPresence(), CF.lands())],
     'exorcist': [Activated('1W', Destroy(), CF.black_creatures())],
     'eye-for-an-eye': [Spell(EyeForAnEye(), CF.cards())],
 }
