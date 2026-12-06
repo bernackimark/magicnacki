@@ -562,10 +562,11 @@ class EnchantmentAlteration(Resolver):
         host.auras.append(aura)
 
 class EternalFlame(Resolver):
-    """ET deals X damage to target opponent/planeswalker & round(x/2) to you; X = Mountains you control"""
+    """ET deals X damage to opp & round(x/2) to you; X = Mountains you control"""
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
+        opp = flip(source.owner_id)
         amt = len(gs.card_filter.on_player_board(source.owner_id).mountains().result())
-        gs.apply_damage(source, amt, t)
+        gs.apply_damage(source, amt, opp)
         gs.apply_damage(source, math.ceil(amt/2), source.owner_id)
 
 class Eureka(Resolver):
