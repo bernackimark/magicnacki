@@ -208,4 +208,4 @@ class FloralSpuzzem(Listener):
     def destroy_and_forego_combat_damage(gs: GameState, s: GameCard, t: GameCard):
         from models.effects.listeners_generic import PreventNextDamageBy
         gs.pile_mgr.destroy(t)
-        gs.event_mgr.register(PreventNextDamageBy(s, combat_only=True))
+        gs.event_mgr.register(PreventNextDamageBy(s, combat_only=True), s)
