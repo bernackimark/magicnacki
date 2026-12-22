@@ -260,7 +260,7 @@ class CF:
 
     @staticmethod
     def enchants():
-        return lambda gs, s: gs.card_filter.in_play.enchantments().result()
+        return lambda gs, s: gs.card_filter.in_play().enchantments().result()
 
     @staticmethod
     def enchants_in_your_graveyard():
