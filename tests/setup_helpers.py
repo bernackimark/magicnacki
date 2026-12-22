@@ -103,7 +103,7 @@ class TestGame:
                 self.battlefield(lookup[char], owner=owner)
             elif char.isdigit():
                 for _ in range(int(char)):
-                    self.battlefield('U', owner=owner)
+                    self.battlefield('island', owner=owner)
             else:
                 raise ValueError(".mana_for() doesn't know how to parse", char)
 
