@@ -508,6 +508,20 @@ class Pump(Resolver):
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
         t.modifiers.append(PTMod(s=source, p_adj=self.p_adj, t_adj=self.t_adj, expires='EOT' if self.eot else None))
 
+class PumpHost(Resolver):
+    """Doesn't require a target; using it to ease into the fluent/builder pattern; could later be replaced by:
+    a generic Pump that specifies .to() method"""
+    def __init__(self, power_adj: int, toughness_adj: int, eot: bool = False):
+        self.p_adj = power_adj
+        self.t_adj = toughness_adj
+        self.eot = eot
+
+    def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
+        host = source.host
+        if not host:
+            return
+        host.modifiers.append(PTMod(s=source, p_adj=self.p_adj, t_adj=self.t_adj, expires='EOT' if self.eot else None))
+
 class PumpSelf(Resolver):
     """Doesn't require a target; using it to ease into the fluent/builder pattern; could later be replaced by:
     a generic Pump that specifies .to() method"""
