@@ -273,8 +273,9 @@ class GabrielAngelfire(Listener):
     def on_event(self, gs: GameState, s: GameCard, event: UpkeepEvent):
         if event.active_player != s.owner_id:
             return
+        [s.modifiers.remove(mod) for mod in s.modifiers.items if mod.s is s]
         kwa_options = (KW.FLYING, KW.FIRST_STRIKE, KW.TRAMPLE, KW.RAMPAGE_3)
-        options = [CO(f'{s} gains {o}', lambda: s.modifiers.append(KWAMod(s=s, item=o))) for o in kwa_options]
+        options = [CO(f'{s} gains {o}', lambda opt=o: s.modifiers.append(KWAMod(s=s, item=opt))) for o in kwa_options]
         gs.choice_mgr.queue(ChoiceAction(options))
 
 class GhazbanOgre(Listener):
