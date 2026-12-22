@@ -100,7 +100,7 @@ MAP: dict[str: list[EffSpec]] = {
     'forcefield': [Activated('1', Forcefield(), CF.unblocked_attackers())],
     'forethought-amulet': [GenTrig(On(UpkeepEvent).where(EC().is_your_turn()).then(PayManaOr('3', SacSelf()))),
                            Static(ForethoughtAmulet())],
-    'fountain-of-youth': [Activated('2T', GainLife(1, CF.owner()))],
+    'fountain-of-youth': [Activated('2T', GainLife())],
     'frankensteins-monster': [Spell(FrankensteinsMonster(),
                                     min_x_func=lambda gs, s: 0, max_x_func=max_x_from_printed_card)],
     'frozen-shade': [self_pump('B', 1, 1)],
