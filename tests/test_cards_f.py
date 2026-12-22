@@ -1,7 +1,9 @@
 import unittest
+from unittest.mock import patch
 
 from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.ability_pipeline_support import AbilityAction
+from models.cost import SacCardCost
 from models.game_card.counter_tokens import HUNGER
 from models.events_all import UpkeepEvent
 from models.systems.phase import Phase
@@ -15,19 +17,61 @@ class TestCardsF(unittest.TestCase):
 
     def test_fallen_angel(self):
         """Flying Sacrifice a creature: This creature gets +2/+1 until end of turn."""
+        card = self.g.battlefield('fallen-angel')
+        sac = self.g.battlefield('grizzly-bears')
 
-    def test_falling_star(self):
-        """Flip FS onto the playing area from >= 1 ft. FS deals 3 damage to each creature it lands on.
-        Tap all creatures dealt damage by FS. If FS doesn't turn completely over at least once, it has no effect."""
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                               selected_extra_costs=[SacCardCost(selected_card=sac)])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertEqual(2 + card.props.power, card.power)
+        self.assertEqual(1 + card.props.toughness, card.toughness)
+
+        self.g.next_turn(True)
+        self.assertEqual((card.props.power, card.props.toughness), (card.power, card.toughness))
+
+    def test_falling_star_hit(self):
+        """(This version) Select an opponent's creature. If a di roll is 1-5, deal 3 damage to it.
+        (Printed card: Flip FS onto the playing area from >= 1 ft. FS deals 3 damage to each creature it lands on.
+        Tap all creatures dealt damage by FS. If FS doesn't turn completely over at least once, it has no effect.)"""
+        card = self.g.card('falling-star')
+        target = self.g.battlefield('grizzly-bears', owner=1)
+
+        with patch.object(self.gs, 'randomize_event', return_value=3):
+            card.abilities[0].effect.resolve(self.gs, card, target)
+        self.assertIn(target, self.g.gy[1])
+
+    def test_falling_star_miss(self):
+        """(This version) Select an opponent's creature. If a di roll is 1-5, deal 3 damage to it.
+        (Printed card: Flip FS onto the playing area from >= 1 ft. FS deals 3 damage to each creature it lands on.
+        Tap all creatures dealt damage by FS. If FS doesn't turn completely over at least once, it has no effect.)"""
+        card = self.g.card('falling-star')
+        target = self.g.battlefield('grizzly-bears', owner=1)
+
+        with patch.object(self.gs, 'randomize_event', return_value=6):
+            card.abilities[0].effect.resolve(self.gs, card, target)
+        self.assertNotIn(target, self.g.gy[1])
 
     def test_false_orders(self):
         """Cast this spell only during the declare blockers step.
         Remove target creature defending player controls from combat.
         Creatures it was blocking that had become blocked by only that creature this combat become unblocked.
         You may have it block an attacking creature of your choice."""
+        raise NotImplementedError()
 
     def test_farmstead(self):
         """Host has 'At your upkeep, you may pay {WW} to gain 1 life.'"""
+        card = self.g.hand('farmstead')
+        host = self.g.battlefield('plains')
+        self.g.cast_and_accept(card, host, eff_spec=card.abilities[0])
+        self.assertTrue(card.host is host)
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_ww = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(pay_ww)
+        self.assertEqual(21, self.gs.life[0])
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_fastbond(self):
         """You may play any number of lands on each of your turns.
@@ -77,13 +121,50 @@ class TestCardsF(unittest.TestCase):
 
     def test_fear(self):
         """Host has fear (It can't be blocked except by artifact creatures and/or black creatures.)"""
+        card = self.g.hand('fear')
+        host = self.g.battlefield('grizzly-bears')
+        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.assertTrue(self.g.card_has_a_registered_listener(card))
+
+        artifact = self.g.battlefield('ornithopter', owner=1)
+        black = self.g.battlefield('will-o-the-wisp', owner=1)
+        illegal = self.g.battlefield('serra-angel', owner=1)
+
+        can_block = self.gs.perm_querier.can_block
+        self.assertTrue(can_block(artifact, host))
+        self.assertTrue(can_block(black, host))
+        self.assertFalse(can_block(illegal, host))
 
     def test_feedback(self):
         """At host's upkeep, F deals 1 damage to that player."""
+        card = self.g.hand('feedback')
+        host = self.g.battlefield('scryb-sprites', owner=1)
+        self.g.cast_and_accept(card, host, card.abilities[0])
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 19], self.gs.life)
 
     def test_feint(self):
         """Tap all creatures blocking target attacking creature.
         Prevent all combat damage that would be dealt this turn by that creature and each creature blocking it."""
+        card = self.g.card('feint')
+        self.g.mana_for(card)
+        attacker = self.g.battlefield('air-elemental')
+        blocker = self.g.battlefield('serra-angel', owner=1)
+
+        com = self.gs.combat_mgr.create_combat(attacker)
+        com.add_blocker(blocker)
+
+        card.abilities[0].effect.resolve(self.gs, card, attacker)
+
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertTrue(blocker.is_tapped)
+        self.assertIn(attacker, self.gs.boards[0])
+        self.assertIn(blocker, self.gs.boards[1])
 
     def test_feldons_cane(self):
         """Shuffle your graveyard into your library"""
@@ -133,13 +214,41 @@ class TestCardsF(unittest.TestCase):
         self.assertTrue(top_card.is_face_up)
 
     def test_fire_and_brimstone(self):
-        """Fire and Brimstone deals 4 damage to target player who attacked this turn and 4 damage to you."""
+        """Fire and Brimstone deals 4 damage to opponent who attacked this turn and 4 damage to you."""
+        card = self.g.hand('fire-and-brimstone')
+        card.abilities[0].effect.resolve(self.gs, card)
+        self.assertEqual([16, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        attacker = self.g.battlefield('scryb-sprites', owner=1)  # 1/1
+        self.g.combat(attacker, None)
+
+        card.abilities[0].effect.resolve(self.gs, card)
+        self.assertEqual([11, 16], self.gs.life)
 
     def test_fire_drake(self):
         """Flying {R}: This creature gets +1/+0 until end of turn. Activate only once each turn."""
+        card = self.g.battlefield('fire-drake')
+        self.g.mana('RR')
+        aa = card.activated_abilities[0]
+
+        self.assertTrue(aa.eff_spec.effect.can_activate(self.gs, card))
+        self.g.activate_ability(aa)
+        self.assertEqual(1 + card.props.power, card.power)
+        self.assertFalse(aa.eff_spec.effect.can_activate(self.gs, card),
+                         "Instead, look for available activated abilities via GameState")
+
+        self.g.next_turn()
+        self.assertTrue(aa.eff_spec.effect.can_activate(self.gs, card))
+        self.assertEqual(card.props.power, card.power)
 
     def test_fire_sprites(self):
         """Flying {G}, {T}: Add {R}."""
+        card = self.g.battlefield('fire-sprites')
+        self.g.mana('G')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['R'])
+        self.assertEqual(0, self.gs.mana_pools[0].available_mana['G'])
 
     def test_fireball_one_target(self):
         """This spell costs {1} more to cast for each target beyond the first.
@@ -186,6 +295,14 @@ class TestCardsF(unittest.TestCase):
 
     def test_firebreathing(self):
         """Enchant creature {R}: Enchanted creature gets +1/+0 until end of turn."""
+        card = self.g.hand('firebreathing')
+        host = self.g.battlefield('scryb-sprites')  # 1/1
+        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.mana('RR')
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual((3, 1), (host.power, host.toughness))
 
     def test_firestorm_phoenix(self):
         """If this card would die, bounce it instead; it cannot be re-summoned this turn"""
