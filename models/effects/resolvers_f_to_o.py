@@ -56,13 +56,12 @@ class Feint(Resolver):
         Prevent all combat damage that would be dealt this turn by that creature and each creature blocking it."""
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
         """target = the attacker"""
-        the_combat = [com for com in gs.combat_mgr.combats if com.attacker == t]
-        if not the_combat:
+        com = gs.combat_mgr.get_combat(t)
+        if not com:
             return
-        the_combat = the_combat[0]
-        gs.event_mgr.register(PreventNextDamageBy(source, combat_only=True))
-        for b in the_combat.blockers:
-            gs.event_mgr.register(PreventNextDamageTo(b, combat_only=True))
+        gs.event_mgr.register(PreventNextDamageBy(t, combat_only=True), source)
+        for b in com.blockers:
+            gs.event_mgr.register(PreventNextDamageBy(b, combat_only=True), source)
             b.tap()
 
 class FeldonsCane(Resolver):
@@ -90,7 +89,7 @@ class FireAndBrimstone(Resolver):
         opp = flip(source.owner_id)
         if gs.card_filter.on_player_board(opp).attackers().result():
             gs.apply_damage(source, 4, opp)
-            gs.apply_damage(source, 4, source.owner_id)
+        gs.apply_damage(source, 4, source.owner_id)
 
 class Fireball(Resolver):
     """This spell costs {1} more to cast for each target beyond the first.
