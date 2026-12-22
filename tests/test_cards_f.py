@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.ability_pipeline_support import AbilityAction
+from models.constants import KW
 from models.cost import SacCardCost
 from models.game_card.counter_tokens import HUNGER
 from models.events_all import UpkeepEvent
@@ -319,30 +320,183 @@ class TestCardsF(unittest.TestCase):
 
     def test_fishliver_oil(self):
         """Host has islandwalk"""
+        card = self.g.hand('fishliver-oil')
+        host = self.g.battlefield('grizzly-bears')
+        blocker = self.g.battlefield('lord-of-atlantis', owner=1)
+        self.g.cast_and_accept(card, host, card.abilities[0])
+
+        can_block = self.gs.perm_querier.can_block
+        self.assertTrue(can_block(blocker, host))
+
+        self.g.mana('U', owner=1)
+        self.assertFalse(can_block(blocker, host))
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertTrue(can_block(blocker, host))
 
     def test_fissure(self):
         """Destroy target creature or land. It can't be regenerated."""
+        card = self.g.hand('fissure')
+        creature = self.g.battlefield('will-o-the-wisp', owner=1)  # {B}: Regenerate
+        land = self.g.battlefield('plains', owner=1)
+        artifact = self.g.battlefield('sol-ring', owner=1)
+        self.g.mana('B', owner=1)
+
+        # validate targeting
+        targets = card.abilities[0].target_spec.get_targets(self.gs, card, card.abilities[0])
+        self.assertIn(creature, targets)
+        self.assertIn(land, targets)
+        self.assertNotIn(artifact, targets)
+
+        # will-o-the-wisp activated regen shield, but it should not be heeded
+        self.g.activate_ability(creature.activated_abilities[0], owner=1)
+        card.abilities[0].effect.resolve(self.gs, card, creature)
+        self.assertIn(creature, self.g.gy[1])
 
     def test_flash_counter(self):
         """Counter target instant spell."""
+        card = self.g.hand('flash-counter')
+        instant = self.g.hand('lightning-bolt', owner=1)
+        sorcery = self.g.hand('tsunami', owner=1)
+        self.g.mana_for(card)
+        self.g.mana_for(instant)
+        self.g.mana_for(sorcery)
+        swamp = self.g.battlefield('swamp')
 
-    def test_flash_flood(self):
+        instant_pipe = AbilityPipeline(1, self.gs, instant, instant.abilities[0], targets=[0])
+        instant_pipe.advance()
+        sorcery_pipe = AbilityPipeline(1, self.gs, sorcery, sorcery.abilities[0])
+        sorcery_pipe.advance()
+
+        # validate targeting
+        targets = card.abilities[0].target_spec.get_targets(self.gs, card, card.abilities[0])
+        sources_on_stack = [action.source for action in targets if isinstance(action, AbilityAction)]
+        self.assertIn(instant, sources_on_stack)
+        self.assertNotIn(sorcery, sources_on_stack)
+
+        card_pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[targets[0]])
+        card_pipe.advance()
+        self.g.resolve_stack()
+
+        self.assertEqual([20, 20], self.gs.life)
+        self.assertEqual(0, len(self.gs.card_filter.in_play().islands().result()))
+        self.assertIn(card, self.g.gy[0])
+        self.assertIn(instant, self.g.gy[1])
+        self.assertIn(sorcery, self.g.gy[1])
+
+    def test_flash_flood_a(self):
         """Choose one - * Destroy target red permanent. * Return target Mountain to its owner's hand."""
+        card = self.g.hand('flash-flood')
+        red_perm = self.g.battlefield('monss-goblin-raiders', owner=1)
+        illegal = self.g.battlefield('air-elemental', owner=1)
+        self.g.mana_for(card)
+
+        # validate targeting
+        targets = card.abilities[0].target_spec.get_targets(self.gs, card, card.abilities[0])
+        self.assertIn(red_perm, targets)
+        self.assertNotIn(illegal, targets)
+
+        card.abilities[0].effect.resolve(self.gs, card, red_perm)
+        self.assertIn(red_perm, self.g.gy[1])
+
+    def test_flash_flood_b(self):
+        """Choose one - * Destroy target red permanent. * Return target Mountain to its owner's hand."""
+        card = self.g.hand('flash-flood')
+        dual_mountain = self.g.battlefield('plateau')
+        mountain = self.g.battlefield('mountain', owner=1)
+        illegal = self.g.battlefield('island', owner=1)
+
+        # validate targeting
+        targets = card.abilities[1].target_spec.get_targets(self.gs, card, card.abilities[1])
+        self.assertIn(dual_mountain, targets)
+        self.assertIn(mountain, targets)
+        self.assertNotIn(illegal, targets)
+
+        card.abilities[1].effect.resolve(self.gs, card, mountain)
+        self.assertIn(mountain, self.gs.hands[1])
 
     def test_flashfires(self):
         """Destroy all Plains."""
+        card = self.g.hand('flashfires')
+        dual_plains = self.g.battlefield('plateau')
+        plains = self.g.battlefield('plains', owner=1)
+        swamp = self.g.battlefield('swamp', owner=1)
+
+        card.abilities[0].effect.resolve(self.gs, card)
+        self.assertIn(dual_plains, self.g.gy[0])
+        self.assertIn(plains, self.g.gy[1])
+        self.assertIn(swamp, self.gs.boards[1])
 
     def test_flight(self):
         """Enchant creature Enchanted creature has flying."""
+        card = self.g.hand('flight')
+        host = self.g.battlefield('grizzly-bears')
+        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.assertIn(KW.FLYING, host.keyword_abilities)
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertNotIn(KW.FLYING, host.keyword_abilities)
 
     def test_flood(self):
         """{UU}: Tap target creature without flying."""
+        card = self.g.battlefield('flood')
+        non_flier = self.g.battlefield('grizzly-bears', owner=1)
+        flier = self.g.battlefield('serra-angel', owner=1)
+        non_creature = self.g.battlefield('sol-ring', owner=1)
+        self.g.mana('UU')
+
+        # validate targeting
+        targets = card.activated_abilities[0].eff_spec.target_spec.get_targets(self.gs, card,
+                                                                               card.activated_abilities[0].eff_spec)
+        self.assertIn(non_flier, targets)
+        self.assertNotIn(flier, targets)
+        self.assertNotIn(non_creature, targets)
+
+        self.g.activate_ability(card.activated_abilities[0], non_flier)
+        self.assertTrue(non_flier.is_tapped)
 
     def test_floral_spuzzem(self):
         """Whenever FS attacks & isn't blocked, you may destroy target opp artifact & FS assigns no combat damage EOT"""
+        card = self.g.battlefield('floral-spuzzem')
+        opp_art = self.g.battlefield('sol-ring', owner=1)
+        your_art = self.g.battlefield('ornithopter')
+
+        self.gs.combat_mgr.create_combat(card)
+        self.gs.phase_mgr.set_phase(Phase.COMBAT_DAMAGE)
+        self.assertTrue(any('SOL RING' in a.description for a in self.gs.pending_choice.get_actions()))
+        self.assertFalse(any('ORNITHOPTER' in a.description for a in self.gs.pending_choice.get_actions()))
+
+        destroy_and_forego = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(destroy_and_forego)
+        self.assertEqual([20, 20], self.gs.life,
+                         "phase.py CombatDamagePhase emits the event; "
+                         "listeners_combat.py FloralSpuzzem correctly presents the choice to the user; "
+                         "but CombatDamagePhase.on_enter() completes & assigns the damage before user selects the "
+                         "callback in FloralSpuzzem")
+
+        self.assertIn(opp_art, self.g.gy[1])
+        self.assertIn(your_art, self.gs.boards[0])
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_flying_carpet(self):
         """{2}, {T}: Target creature gains flying until end of turn."""
+        card = self.g.battlefield('flying-carpet')
+        non_flier = self.g.battlefield('grizzly-bears')
+        flier = self.g.battlefield('serra-angel')
+        non_creature = self.g.battlefield('sol-ring')
+
+        # validate targeting
+        targets = card.activated_abilities[0].eff_spec.target_spec.get_targets(self.gs, card,
+                                                                               card.activated_abilities[0].eff_spec)
+        self.assertIn(non_flier, targets)
+        self.assertIn(flier, targets)
+        self.assertNotIn(non_creature, targets)
+
+        card.activated_abilities[0].eff_spec.effect.resolve(self.gs, card, non_flier)
+        self.assertIn(KW.FLYING, non_flier.keyword_abilities)
+
+        self.g.next_turn()
+        self.assertNotIn(KW.FLYING, non_flier.keyword_abilities)
 
     def test_fog(self):
         """Prevent all combat damage this turn"""
@@ -458,6 +612,12 @@ class TestCardsF(unittest.TestCase):
 
     def test_fountain_of_youth(self):
         """{2}, {T}: You gain 1 life."""
+        card = self.g.battlefield('fountain-of-youth')
+        self.g.mana('WW')
+        aa = card.activated_abilities[0]
+
+        self.g.activate_ability(aa)
+        self.assertEqual([21, 20], self.gs.life)
 
     def test_frankensteins_monster(self):
         """As FM enters, exile X creatures from your gy. If you can't, put FM into in gy instead of battlefield. X >= 0.
@@ -509,9 +669,28 @@ class TestCardsF(unittest.TestCase):
 
     def test_frozen_shade(self):
         """{B}: This creature gets +1/+1 until end of turn."""
+        card = self.g.battlefield('frozen-shade')
+        self.g.mana('BB')
+        aa = card.activated_abilities[0]
+
+        self.g.activate_ability(aa)
+        self.g.activate_ability(aa)
+        self.assertEqual((2 + card.props.power, 2 + card.props.toughness), (card.power, card.toughness))
+
+        self.g.next_turn(True)
+        self.assertEqual((card.props.power, card.props.toughness), (card.power, card.toughness))
 
     def test_fungusaur(self):
         """Whenever this creature is dealt damage, put a +1/+1 counter on it."""
+        card = self.g.battlefield('fungusaur')  # 2/2
+        timmy = self.g.battlefield('prodigal-sorcerer', owner=1)
+        timmy.activated_abilities[0].eff_spec.effect.resolve(self.gs, timmy, card)
+
+        self.assertEqual(1, card.damage_received_this_turn)
+        self.assertEqual((3, 3), (card.power, card.toughness))
+
+        self.g.next_turn()
+        self.assertEqual((3, 3), (card.power, card.toughness))
 
 
 if __name__ == '__main__':
