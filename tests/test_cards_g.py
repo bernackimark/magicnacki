@@ -4,7 +4,7 @@ from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.cast import CastWithNoSpellEffect
 from models.events_all import EndStepEvent, CombatEndEvent, DrawStepEvent, AttackEvent
 from models.systems.phase import Phase
-from models.constants import Zone
+from models.constants import Zone, KW
 from tests.setup_helpers import TestGame
 
 class TestCardsG(unittest.TestCase):
@@ -15,6 +15,25 @@ class TestCardsG(unittest.TestCase):
     def test_gabriel_angelfire(self):
         """At your upkeep, choose flying, first strike, trample, or rampage 3.
         GA gains that ability until your next upkeep"""
+        card = self.g.battlefield('gabriel-angelfire')
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        gain_trample = self.gs.pending_choice.get_actions()[2]
+        self.gs.choice_mgr.choose(gain_trample)
+        self.assertIn(KW.TRAMPLE, card.keyword_abilities)
+
+        self.g.next_turn(True)
+        self.assertIn(KW.TRAMPLE, card.keyword_abilities)
+
+        self.g.next_turn(True)
+        self.assertIn(KW.TRAMPLE, card.keyword_abilities)
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        gain_fs = self.gs.choice_mgr.get_actions()[1]
+        self.gs.choice_mgr.choose(gain_fs)
+        self.assertIn(KW.FIRST_STRIKE, card.keyword_abilities)
+        self.assertNotIn(KW.TRAMPLE, card.keyword_abilities)
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_gaeas_avenger(self):
         """GA PT are each equal to 1 plus the number of artifacts your opponents control."""
