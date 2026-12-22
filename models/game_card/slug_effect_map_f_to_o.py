@@ -29,7 +29,7 @@ from models.effects.resolvers_generic import XZeroOneCountersByManaValue, DealDa
     CounterSpellUnlessManaPaid, RemoveFromCombat, BasePT, PumpSelf, AddCounter, MayPayMana, \
     ExchangeLifeTotals, Do, GraveyardToExile, PayManaOr, SacSelf, DrawCardsActivePlayer, DiscardAtRandom, \
     AddPoisonCounter, AddCounterPerCreatureDeath, DiscardHand, RevealHands, Mill, DrawThenDiscard, Register, Exile, \
-    AddAA, AddEmblem
+    AddAA, AddEmblem, PumpHost
 from models.systems.phase import Phase
 from .card_filter_funcs import C_FUNCS, A_FUNCS, CF
 from .effect_spec_templates import MANA_BATTERY_ADD_CHARGE, mana_battery_add_mana, mox_specs, self_pump, \
@@ -77,10 +77,11 @@ MAP: dict[str: list[EffSpec]] = {
                         Spell(RevealTopLibraryCard())],
     'fire-and-brimstone': [Spell(FireAndBrimstone())],
     'fire-drake': [Activated('R', PumpSelf(1, 0, True), max_activations_per_turn=1)],
-    'fire-sprites': [Activated('GT', AddMana('R'), CF.owner(), is_mana_ability=True)],
+    'fire-sprites': [Activated('GT', AddMana('R'), is_mana_ability=True)],
     'fireball': [Spell(Fireball(), TargetSpec(CF.all_creatures_and_players(), 1, None),
                        max_x_func=max_x_from_printed_card)],
-    'firebreathing': [Spell(EmptyResolver(), CF.creatures()), self_pump('R', 1, 0)],
+    'firebreathing': [Spell(EmptyResolver(), CF.creatures()),
+                      Activated('R', PumpHost(1, 0, True))],
     'firestorm-phoenix': [Triggered(FirestormPhoenix())],
     'fishliver-oil': [Spell(KWAModEffect('add', KW.ISLANDWALK), CF.creatures())],
     'fissure': [Spell(Destroy(allow_regen=False), CF.creatures_and_lands())],
