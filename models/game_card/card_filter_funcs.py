@@ -218,7 +218,7 @@ class CF:
 
     @staticmethod
     def creatures_and_lands():
-        return lambda gs, s: gs.card_filter.in_play().by_type(('Creature', 'Land')).creatures().result()
+        return lambda gs, s: gs.card_filter.in_play().by_type(('Creature', 'Land')).result()
 
     @staticmethod
     def creatures_and_players():
