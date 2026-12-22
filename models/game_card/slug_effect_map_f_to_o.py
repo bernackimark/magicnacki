@@ -103,7 +103,7 @@ MAP: dict[str: list[EffSpec]] = {
     'fountain-of-youth': [Activated('2T', GainLife())],
     'frankensteins-monster': [Spell(FrankensteinsMonster(),
                                     min_x_func=lambda gs, s: 0, max_x_func=max_x_from_printed_card)],
-    'frozen-shade': [self_pump('B', 1, 1)],
+    'frozen-shade': [Activated('B', PumpSelf(1, 1, True))],
     'fungusaur': [GenTrig(On(DamageResolvedEvent).where(EC().self_is_damage_receiver()).then(AddCounter(PLUS_ONE)))],
     'gabriel-angelfire': [Triggered(GabrielAngelfire())],
     'gaeas-avenger': [Static(GaeasAvengerPT())],
