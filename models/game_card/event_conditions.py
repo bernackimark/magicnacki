@@ -146,7 +146,8 @@ class EC:
 
     def opp_has_no_mountains(self):
         self.conditions.append(lambda gs, s, e:
-                               gs.card_filter.in_play().mountains().on_player_board(flip(s.owner_id)).result())
+                               len(gs.card_filter.in_play().mountains().on_player_board(flip(s.owner_id)).result())
+                               == 0)
         return self
 
     def opp_is_damage_receiver(self):
