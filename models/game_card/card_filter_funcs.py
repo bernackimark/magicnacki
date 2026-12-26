@@ -301,7 +301,7 @@ class CF:
 
     @staticmethod
     def golgothian_sylex():
-        return lambda gs, s: [c for c in gs.card_filter.in_play().non_token().permanents().by_set_code('AQ').result()
+        return lambda gs, s: [c for c in gs.card_filter.in_play().non_token().permanents().by_set_code('atq').result()
                               if c.props.slug != 'golgothian-sylex']
 
     @staticmethod
