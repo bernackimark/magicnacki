@@ -163,6 +163,14 @@ class TestCardsJKL(unittest.TestCase):
 
     def test_killer_bees(self):
         """Flying {G}: This creature gets +1/+1 until end of turn."""
+        card = self.g.battlefield('killer-bees')
+        self.g.mana('GG')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual((card.props.power + 2, card.props.toughness + 2), (card.power, card.toughness))
+
+        self.g.next_turn()
+        self.assertEqual((card.props.power, card.props.toughness), (card.power, card.toughness))
 
     def test_king_suleiman(self):
         """{T}: Destroy target Djinn or Efreet."""
