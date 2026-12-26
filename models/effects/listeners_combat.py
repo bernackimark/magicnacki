@@ -36,9 +36,9 @@ class GiantShark(Listener):
     listens_to = BlockEvent
 
     def on_event(self, gs: GameState, s: GameCard, event: BlockEvent):
-        if event.attacker == s:
+        if event.attacker is s:
             other = event.blocker
-        elif event.blocker == s:
+        elif event.blocker is s:
             other = event.attacker
         else:
             return
