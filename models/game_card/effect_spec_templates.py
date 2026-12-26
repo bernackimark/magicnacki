@@ -10,7 +10,7 @@ from models.effects.listeners_generic import GenericEventListener
 from models.events_all import Event
 from models.game_card.counter_tokens import CHARGE, PIN, PLUS_ONE_ZERO
 from models.effects.base import EffSpec, Activated
-from models.effects.resolvers_generic import AddMana, AddCounter, ManaBatteriesAddMana, Pump
+from models.effects.resolvers_generic import AddMana, AddCounter, ManaBatteriesAddMana, Pump, PumpSelf
 from models.game_card.card_filter_funcs import CF
 from models.systems.mana import ManaCost
 
@@ -56,8 +56,7 @@ def dual_land_specs(colors: str) -> list[EffSpec]:
 
 def self_pump(activation_cost: str, p: int, t: int):
     """Returns an Activated EffSpec; it is EOT=True, target is the card itself"""
-    return Activated(activation_cost, Pump(power_adj=p, toughness_adj=t, eot=True), CF.self(),
-                     text=f'Pump +{p}/+{t}')
+    return Activated(activation_cost, PumpSelf(power_adj=p, toughness_adj=t, eot=True), text=f'Pump +{p}/+{t}')
 
 def mana_battery_add_mana(color: str) -> EffSpec:
     return Activated('T', ManaBatteriesAddMana(color), extra_costs=[RemoveCounterCost(CHARGE)], is_mana_ability=True,
