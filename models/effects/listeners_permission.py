@@ -202,19 +202,20 @@ class DoesntUntapAtUntap(Listener):
             event.permission = False
 
 class DoesntUntapAtUntapIfItAttackedLastTurn(Listener):
+    """self.target can be a Gamecard or Callable"""
     listens_to = CanUntapAtUntapQueryEvent
 
-    def __init__(self, target: GameCard):
+    def __init__(self, target: GameCard | Callable):
         self.target = target
 
     def on_event(self, gs: GameState, source: GameCard, event: CanUntapAtUntapQueryEvent) -> None:
-        if self.target.owner_id != gs.player_turn_idx or self.target is not event.card:
+        target = self.target(gs, source) if isinstance(self.target, Callable) else self.target
+        if target.owner_id != gs.player_turn_idx or target is not event.card:
             return
-        p_last_turn_num = gs.turn_mgr.get_players_last_turn_num(self.target.owner_id)
-        for e, turn_num in gs.event_mgr.events[::-1]:
-            if turn_num == p_last_turn_num:
-                if isinstance(e, AttackEvent) and e.attacker is self.target:
-                    event.permission = False
+        p_last_turn_num = gs.turn_mgr.get_players_last_turn_num(target.owner_id)
+        for e in gs.event_mgr.get_events(p_last_turn_num, AttackEvent):
+            if e.attacker is target:
+                event.permission = False
 
 class HostCanAttack(Listener):
     listens_to = CanAttackQueryEvent
@@ -372,19 +373,6 @@ class EvilEyeOfOrmsByGoreMyNonEyeNoAttack(Listener):
             return
         if a not in gs.card_filter.on_player_board(a.owner_id).creatures().by_sub_type('Eye').result():
             event.permission = False
-
-class GoblinRockSledUntap(Listener):
-    """This creature doesn't untap during your untap step if it attacked during your last turn"""
-    listens_to = CanUntapQueryEvent
-
-    def on_event(self, gs: GameState, source: GameCard, event: CanUntapQueryEvent) -> None:
-        if source is not event.card:
-            return
-        p_last_turn_num = gs.turn_mgr.get_players_last_turn_num(source.owner_id)
-        for e, turn_num in gs.event_mgr.events[::-1]:
-            if turn_num == p_last_turn_num:
-                if isinstance(e, AttackEvent) and e.attacker is source:
-                    event.permission = False
 
 class IslandSanctuaryRestriction(Listener):
     """You can only be attacked fliers or Islandwalkers"""
