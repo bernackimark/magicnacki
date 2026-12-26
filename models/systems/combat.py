@@ -184,12 +184,12 @@ class CombatManager:
             return [com.declared_attacker]
 
     def remove_from_combat(self, c: GameCard):
-        """If attacker, untap attacker & set combat.attacker to None;
+        """If attacker, set combat.attacker to None (note: the attacker is not untapped);
         If a blocking creature is destroyed/bounced after it is declared as a blocker, the attacking creature remains
         blocked and will deal no damage, unless it has trample"""
         for combat in list(self.combats):
             if combat.attacker is c:
-                combat.attacker.untap()
+                # combat.attacker.untap()
                 combat.attacker = None
                 return
             if c in combat.blockers:
