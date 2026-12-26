@@ -476,6 +476,10 @@ class CF:
         return lambda gs, s: [c for c in gs.card_filter.in_play().creatures().result() if c is not s]
 
     @staticmethod
+    def other_goblins():
+        return lambda gs, s: [c for c in gs.card_filter.in_play().by_sub_type('Goblin').result() if c is not s]
+
+    @staticmethod
     def other_merfolk():
         return lambda gs, s: [c for c in gs.card_filter.in_play().creatures().by_sub_type('Merfolk').result()
                               if c is not s]
