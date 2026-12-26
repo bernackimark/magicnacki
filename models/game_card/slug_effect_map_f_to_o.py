@@ -188,7 +188,7 @@ MAP: dict[str: list[EffSpec]] = {
                                   allowed_p_turn_func=CF.owner(), extra_costs=[SacCardCost(CF.your_creatures())])],
     'hidden-path': [Static(KWAApplies(CF.green_creatures(), 'add', KW.FORESTWALK))],
     'holy-armor': [Spell(Pump(0, 2), CF.creatures()),
-                   Activated('W', Pump(0, 1, True), CF.host())],
+                   Activated('W', PumpHost(0, 1, True))],
     'holy-day': [Spell(EmptyResolver()), GenTrig(On(DamageProposedEvent, expires='EOT').
                                                  where(EC().is_combat_damage()).modify(PreventDamage()))],
     'holy-light': [Spell(PumpApplies(CF.non_white_creatures(), (-1, -1), True))],
@@ -391,6 +391,6 @@ MAP: dict[str: list[EffSpec]] = {
                                    extra_costs=[SacCardCost(CF.your_artifacts())])],
     'orcish-oriflamme': [Static(PumpApplies(CF.your_attackers(), (1, 0)))],
     'osai-vultures': [GenTrig(On(EndStepEvent).where(EC().any_creature_died_this_turn()).then(AddCounter(CARRION))),
-                      Activated('', Pump(1, 1, True),
+                      Activated('', PumpSelf(1, 1, True),
                                 extra_costs=[RemoveCounterCost(CARRION, 2)], text='Remove 2 counters for +1/+1')],
 }
