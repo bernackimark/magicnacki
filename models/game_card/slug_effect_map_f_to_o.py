@@ -8,9 +8,9 @@ from models.target import TargetSpec
 from models.effects.listeners_mod_queries import GaeasAvengerPT, GaeasLiegePT, IvoryGuardians, KormusBell, \
     LivingLands, LivingPlane, JihadPT, PumpApplies, SelfPTEqualsFuncLen, KWAApplies, BecomeBasicLand, NorthStarManaProd
 from models.effects.listeners_permission import LivonyaSilone, WalkRuleRemoved, \
-    DoesntUntapAtUntap, GoblinRockSledUntap, UnblockableCondition, NoAttacksAllowedEOT, CantAttack, \
+    DoesntUntapAtUntap, UnblockableCondition, NoAttacksAllowedEOT, CantAttack, \
     PreventRegenerationEOT, CantBeTargetedByAuras, Lure, MarblePriestForcesBlock, CantAttackIfAttackedLastTurn, \
-    CantBeTargetedBySpells
+    CantBeTargetedBySpells, DoesntUntapAtUntapIfItAttackedLastTurn
 from .amt_funcs import AmtF
 from .event_conditions import EC
 from .target_funcs import ET
@@ -140,9 +140,9 @@ MAP: dict[str: list[EffSpec]] = {
     'goblin-balloon-brigade': [Activated('R', KWAModEffect('add', KW.FLYING, True), CF.self())],
     'goblin-caves': [Static(PumpApplies(CF.goblins(), (0, 2), cond=C_FUNCS['host_is_basic_mountain']))],
     'goblin-digging-team': [Activated('T', Destroy(), CF.walls(), extra_costs=[SacSelfCost()])],
-    'goblin-king': [Static(PumpApplies(CF.your_other_goblins(), (1, 1))),
-                    Static(KWAApplies(CF.your_other_goblins(), 'add', KW.MOUNTAINWALK))],
-    'goblin-rock-sled': [Static(GoblinRockSledUntap()),
+    'goblin-king': [Static(PumpApplies(CF.other_goblins(), (1, 1))),
+                    Static(KWAApplies(CF.other_goblins(), 'add', KW.MOUNTAINWALK))],
+    'goblin-rock-sled': [Static(DoesntUntapAtUntapIfItAttackedLastTurn(CF.self())),
                          GenTrig(On(CanAttackQueryEvent).
                                  where(EC().self_is_attacker().opp_has_no_mountains()).modify(Deny()))],
     'goblin-shrine': [Static(PumpApplies(CF.goblins(), (1, 0), cond=C_FUNCS['host_is_basic_mountain'])),
