@@ -157,13 +157,10 @@ class OwnershipModQuery(Listener):
         if event.card is not self.stolen_card:
             return
         if self.new_controller_id is not None:
-            'New Controller ID was provided'
             event.mods.append(OwnershipMod(s=source, new_owner_id=self.new_controller_id))
         elif self.new_controller_func:
-            'New Controller Func was provided'
             event.mods.append(OwnershipMod(s=source, new_owner_id=self.new_controller_func(gs, source)))
         else:
-            'Default new controller ID to the source owner'
             event.mods.append(OwnershipMod(s=source, new_owner_id=source.owner_id))
 
 class PumpApplies(Listener):
