@@ -251,6 +251,13 @@ class TestCardsJ(unittest.TestCase):
 
     def test_juzam_djinn(self):
         """At the beginning of your upkeep, this creature deals 1 damage to you."""
+        card = self.g.battlefield('juzam-djinn')
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([19, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([19, 20], self.gs.life)
 
 
 if __name__ == '__main__':
