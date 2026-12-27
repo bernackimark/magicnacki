@@ -56,7 +56,7 @@ from ..events_all import DiesEvent, UnblockedAttackerEvent, DamageResolvedEvent,
     TapCardEvent, AttackEvent, UpkeepEvent, CombatEndEvent, DamageProposedEvent, EndStepEvent, DrawStepEvent, \
     ZoneChangeEvent, CanAttackQueryEvent, CanBlockQueryEvent, CanUntapAtUntapQueryEvent, LandTappedForManaEvent
 
-MAP: dict[str: list[EffSpec]] = {
+MAP: dict[str, list[EffSpec]] = {
     'fallen-angel': [Activated('', Pump(2, 1, True), CF.self(),
                                extra_costs=[SacCardCost(CF.your_other_creatures())])],
     'falling-star': [Spell(FallingStar(), CF.opp_creatures(), text='If a di roll is 1-5, deal 3 damage to it')],
