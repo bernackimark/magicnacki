@@ -261,18 +261,72 @@ class TestCardsH(unittest.TestCase):
     def test_horror_of_horrors(self):
         """Sacrifice a Swamp: Regenerate target black creature
         The next time that creature would be destroyed EOT, instead tap, remove from combat, and heal all its damage"""
+        card = self.g.battlefield('horror-of-horrors')
+        attacker = self.g.battlefield('plague-rats')
+        blocker = self.g.battlefield('shivan-dragon', owner=1)
+        swamp = self.g.battlefield('swamp')
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[attacker],
+                               selected_extra_costs=[SacCardCost(selected_card=swamp)])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.g.combat(attacker, blocker)
+        self.assertIn(attacker, self.gs.boards[0])
+        self.assertTrue(attacker.is_tapped)
+        self.assertEqual(0, attacker.damage_received_this_turn)
 
     def test_howl_from_beyond(self):
         """Target creature gets +X/+0 until end of turn."""
+        card = self.g.hand('howl-from-beyond')  # XB
+        target = self.g.battlefield('grizzly-bears')
+        self.g.mana('BBB')
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2, targets=[target])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertEqual((4, 2), (target.power, target.toughness))
 
     def test_howling_mine(self):
         """At each player's draw step, if this artifact is untapped, that player draws an additional card."""
+        self.g.clear_hands()
+        card = self.g.battlefield('howling-mine')
+
+        card.tap()
+        self.gs.phase_mgr.set_phase(Phase.DRAW)
+        self.assertEqual(1, len(self.gs.hands[0]))
+
+        self.g.next_turn(True)
+        card.untap()
+        self.gs.phase_mgr.set_phase(Phase.DRAW)
+        self.assertEqual(2, len(self.gs.hands[1]))
 
     def test_hurkyls_recall(self):
         """Return all artifacts target player owns to their hand."""
+        self.g.clear_hands()
+        card = self.g.hand('hurkyls-recall')
+        ring = self.g.battlefield('sol-ring')
+        orni = self.g.battlefield('ornithopter', owner=1)
+        mine = self.g.battlefield('howling-mine', owner=1)
+        bear = self.g.battlefield('grizzly-bears', owner=1)
+
+        self.g.cast_and_accept(card, 1, card.abilities[0])
+        self.assertIn(ring, self.gs.boards[0])
+        self.assertIn(orni, self.gs.hands[1])
+        self.assertIn(mine, self.gs.hands[1])
+        self.assertIn(bear, self.gs.boards[1])
 
     def test_hurr_jackal(self):
         """{T}: Target creature can't be regenerated this turn."""
+        card = self.g.battlefield('hurr-jackal')
+        wisp = self.g.battlefield('will-o-the-wisp')
+        blocker = self.g.battlefield('serra-angel', owner=1)
+        self.g.mana('B')
+
+        self.g.activate_ability(card.activated_abilities[0], wisp)  # Prevent wisp regeneration
+        self.g.activate_ability(wisp.activated_abilities[0])  # Regenerate wisp
+        self.g.combat(wisp, blocker)
+        self.assertIn(wisp, self.g.gy[0])
 
     def test_hurricane(self):
         """Hurricane deals X damage to each creature with flying and each player"""
@@ -287,6 +341,21 @@ class TestCardsH(unittest.TestCase):
 
     def test_hyperion_blacksmith(self):
         """{T}: You may tap or untap target artifact an opponent controls."""
+        card = self.g.battlefield('hyperion-blacksmith')
+        ring = self.g.battlefield('sol-ring', owner=1)
+        self.g.battlefield('ornithopter')
+        self.g.next_turn()
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([ring], targets)
+
+        self.g.activate_ability(card.activated_abilities[0], ring)
+        self.assertTrue(ring.is_tapped)
+
+        self.g.activate_ability(card.activated_abilities[1], ring)
+        self.assertFalse(ring.is_tapped)
 
     def test_hypnotic_specter(self):
         """When HS deals damage to an opp, opp discards a card at random"""
