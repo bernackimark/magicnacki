@@ -336,8 +336,10 @@ class JihadPT(Listener):
     def on_event(self, gs: GameState, source: GameCard, event: ModQueryEvent) -> None:
         print('Checking JIHAD ...')
         if event.card not in gs.card_filter.in_play().white().creatures().result():
-            return None
+            return
         declared_color = source.extras.get('color_declaration')
+        if not declared_color:  # We won't evaluate until the ETB declration has been made
+            return
         opp = flip(source.owner_id)
         if gs.card_filter.on_player_board(opp).by_color(declared_color).non_token().permanents().result():
             event.mods.append(PTMod(s=source, p_adj=2, t_adj=1))

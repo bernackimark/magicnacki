@@ -229,7 +229,8 @@ class CreateTokenCreature(Resolver):
 class DeclareAColor(Resolver):
     """Choose a color (ex: when this card ETB, chose a color that can be referenced later)"""
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
-        options = [CO(f"Declare {source}'s color as {color}", lambda: self.etb_action(gs, source, color))
+        print("Queuing DeclareAColor")
+        options = [CO(f"Declare {source}'s color as {color}", lambda col=color: self.etb_action(gs, source, col))
                    for color in COLOR_LETTERS]
         gs.choice_mgr.queue(ChoiceAction(options))
 

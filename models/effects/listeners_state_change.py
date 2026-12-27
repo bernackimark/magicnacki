@@ -32,6 +32,8 @@ class JihadSac(Listener):
 
     def on_event(self, gs: GameState, source: GameCard, event: StateBasedEvent) -> None:
         declared_color = source.extras.get('color_declaration')
+        if not declared_color:
+            return  # do not evaluate until the ETB declaration has been made
         opp = flip(source.owner_id)
         if not gs.card_filter.on_player_board(opp).by_color(declared_color).non_token().permanents().result():
             gs.pile_mgr.sacrifice(source)
