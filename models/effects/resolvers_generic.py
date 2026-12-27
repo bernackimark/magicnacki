@@ -138,18 +138,22 @@ class BasePT(Resolver):
         t.modifiers.append(BasePTMod(s=source, base_p=base_p, base_t=base_t, expires='EOT' if self.eot else None))
 
 class BecomeCreature(Resolver):
-    def __init__(self, power: int, toughness: int, sub_type: str = None, until_eot: bool = False):
+    def __init__(self, power: int, toughness: int, sub_type: str = None, until_eot: bool = False,
+                 target_func: Callable = None):
         self.power = power
         self.toughness = toughness
         self.sub_type = sub_type
         self.until_eot = until_eot
+        self.target_func = target_func
 
-    @Resolver.target_required
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None):
+        t = self.target_func(gs, source) if self.target_func is not None else t
         t.modifiers.append(TypeMod(s=source, add_or_remove='add', item='Creature',
                                    expires='EOT' if self.until_eot else None))
         if self.sub_type:
             t.modifiers.append(SubTypeMod(s=source, item=self.sub_type, expires='EOT' if self.until_eot else None))
+        t.modifiers.append(PTMod(s=source, p_adj=self.power, t_adj=self.toughness,
+                                 expires='EOT' if self.until_eot else None))
 
 class BecomeCreaturePTEqualsManaValue(Resolver):
     @Resolver.target_required
