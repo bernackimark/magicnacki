@@ -61,7 +61,8 @@ class AddCounterPerCreatureDeath(Resolver):
         self.counter_type = counter_type
 
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
-        if death_cnt := len(gs.turn_mgr.cards_that_died) > 0:
+        death_cnt = len(gs.turn_mgr.cards_that_died)
+        if death_cnt:
             source.counters.add_counter(self.counter_type, death_cnt)
 
 class AddCounterToHost(Resolver):
