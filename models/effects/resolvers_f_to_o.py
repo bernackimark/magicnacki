@@ -599,7 +599,7 @@ class NamelessRace(Resolver):
         max_amt = (len(gs.card_filter.on_player_board(opp).non_token().white().permanents().result()) +
                    len(gs.card_filter.in_player_graveyard(opp).white().result()))
         options = [CO(f'Pay {amt} life to make {source} a {amt}/{amt} creature',
-                      lambda: self.etb_action(gs, source, amt)) for amt in range(max_amt + 1)]
+                      lambda amount=amt: self.etb_action(gs, source, amount)) for amt in range(max_amt + 1)]
         gs.choice_mgr.queue(ChoiceAction(options))
 
     @staticmethod
@@ -614,8 +614,8 @@ class NaturalSelection(Resolver):
         lib = gs.pile_mgr.libraries[t]
         top_3_cards = lib[:3]
         gs.add_presentation_request(source.owner_id, PresentationReqType.VIEW_LIBRARY, {'cards': top_3_cards})
-        options = [CO(f"Order top of library top -> bottom: {', '.join(list(perm))}",
-                      lambda: self.order_lib(lib, list(perm))) for perm in permutations(top_3_cards, r=3)] + \
+        options = [CO(f"Order top of library top -> bottom: {', '.join(list(c.props.name for c in perm))}",
+                      lambda p=perm: self.order_lib(lib, list(p))) for perm in permutations(top_3_cards, r=3)] + \
                   [CO(f"Shuffle", lambda: random.shuffle(lib))]
         gs.choice_mgr.queue(ChoiceAction(options))
 
