@@ -3,7 +3,7 @@ import unittest
 from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.cast import CastWithNoSpellEffect
 from models.constants import KW
-from models.cost import ExileCardCost, SacCardCost
+from models.cost import ExileCardCost
 from models.events_all import EndStepEvent
 from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
@@ -51,10 +51,37 @@ class TestCardsN(unittest.TestCase):
         """As NR ETB, pay any amount of life <=
         the count of white nontoken permanents your opponents control + count of white cards in their graveyards.
         NR's power and toughness are each equal to the life paid as it entered."""
+        card = self.g.hand('nameless-race')
+        self.g.mana_for(card)
+        self.g.battlefield('white-knight', owner=1)
+        self.g.graveyard('serra-angel', owner=1)
+        self.g.battlefield('white-knight')
+        self.g.battlefield('serra-angel')
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertEqual(3, len(self.gs.pending_choice.get_actions()))  # Pay 0, 1, or 2 life
+        pay_2_for_a_2_2 = self.gs.pending_choice.get_actions()[-1]
+        self.gs.choice_mgr.choose(pay_2_for_a_2_2)
+        self.assertEqual([18, 20], self.gs.life)
+        self.assertEqual((2, 2), (card.power, card.toughness))
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_natural_selection(self):
         """Look at the top 3 cards of target player's library, then put them back in any order.
         You may have that player shuffle."""
+        self.gs.pile_mgr.libraries[1].clear()
+        card = self.g.hand('natural-selection')
+        c1 = self.g.library('aladdins-ring', owner=1)
+        c2 = self.g.library('barls-cage', owner=1)
+        c3 = self.g.library('candelabra-of-tawnos', owner=1)
+
+        self.g.cast_and_accept(card, 1, card.abilities[0])
+        order_cba = self.gs.pending_choice.get_actions()[-2]
+        self.gs.choice_mgr.choose(order_cba)
+        self.assertEqual([c3, c2, c1], self.gs.pile_mgr.libraries[1])
 
     def test_nebuchadnezzar(self):
         """{X}, {T}: Choose a card name. Opp reveals X cards at random from their hand.
@@ -175,15 +202,55 @@ class TestCardsN(unittest.TestCase):
 
     def test_nevinyrrals_disk(self):
         """This artifact enters tapped. {1}, {T}: Destroy all artifacts, creatures, and enchantments."""
+        card = self.g.hand('nevinyrrals-disk')
+        art = self.g.battlefield('sol-ring')
+        creature = self.g.battlefield('savannah-lions', owner=1)
+        enchant = self.g.battlefield('bad-moon')
+        land = self.g.battlefield('plains', owner=1)
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertTrue(card.is_tapped)
+
+        self.g.next_turn()
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertIn(art, self.g.gy[0])
+        self.assertIn(creature, self.g.gy[1])
+        self.assertIn(enchant, self.g.gy[0])
+        self.assertNotIn(land, self.g.gy[1])
+        self.assertIn(card, self.g.gy[0])
 
     def test_niall_silvain(self):
         """{GGGG}, {T}: Regenerate target creature."""
+        card = self.g.battlefield('niall-silvain')
+        self.g.mana('GGGG')
+        target = self.g.battlefield('grizzly-bears')
+        bolt = self.g.hand('lightning-bolt', owner=1)
+
+        self.g.activate_ability(card.activated_abilities[0], target)
+        self.g.cast_and_accept(bolt, target, bolt.abilities[0])
+        self.assertIn(target, self.gs.boards[0])
+        self.assertTrue(target.is_tapped)
 
     def test_nicol_bolas(self):
-        """At your upkeep, sac MB unless you pay {UBR}. Whenever NB deals damage to an opp, opp discards their hand."""
+        """At your upkeep, sac NB unless you pay {UBR}. Whenever NB deals damage to an opp, opp discards their hand."""
+        card = self.g.battlefield('nicol-bolas')
+        self.g.mana('UBR')
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_ubr = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(pay_ubr)
+
+        self.g.combat(card, None)
+        self.assertEqual(0, len(self.gs.hands[1]))
 
     def test_nightmare(self):
         """N's power and toughness are each equal to the number of Swamps you control."""
+        swamp = self.g.battlefield('swamp')
+        self.g.battlefield('swamp', owner=1)
+        card = self.g.battlefield('nightmare')
+
+        self.assertEqual((1, 1), (card.power, card.toughness))
+        self.gs.pile_mgr.destroy(swamp)
+        self.assertIn(card, self.g.gy[0])
 
     def test_north_star(self):
         """For 1 spell EOT, you may spend mana as though it were mana of any type to pay that spell's mana cost.
@@ -209,6 +276,18 @@ class TestCardsN(unittest.TestCase):
 
     def test_northern_paladin(self):
         """{WW}, {T}: Destroy target black permanent."""
+        card = self.g.battlefield('northern-paladin')
+        self.g.mana('WW')
+        target = self.g.battlefield('bog-wraith', owner=1)
+        self.g.battlefield('black-knight', owner=1)
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([target], targets)
+
+        self.g.activate_ability(card.activated_abilities[0], target)
+        self.assertIn(target, self.g.gy[1])
 
     def test_nova_pentacle(self):
         """{3}, {T}: The next time a source of your choice would deal damage to you this turn,
