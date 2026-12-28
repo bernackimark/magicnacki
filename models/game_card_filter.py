@@ -232,9 +232,16 @@ class CardFilter:
         return self
 
     def combating_against(self, c: GameCard):
+        """Returns any combatant against it who is still alive"""
         opponents = [b for com in self._gs.combat_mgr.combats for b in com.blockers if com.attacker is c] + \
                     [com.attacker for com in self._gs.combat_mgr.combats for b in com.blockers if b is c]
         self._cards = [card for card in self._cards if card in opponents]
+        return self
+
+    def combatted_against(self, c: GameCard):
+        """Returns any combatant against it this turn"""
+        com = self._gs.combat_mgr.get_combatants_against(c)
+        self._cards = [card for card in self._cards if card in com]
         return self
 
     # --- is enchanted ---
