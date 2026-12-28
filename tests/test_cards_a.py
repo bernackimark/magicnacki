@@ -1,22 +1,17 @@
 import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
-from models.actions.ability_pipeline_support import SelectXAction2
 from models.actions.cast import CastPermanentAction, CastWithNoSpellEffect
-from models.actions.stack_accept_counter import PassPriority
-from models.constants import KW, Zone
+from models.constants import KW
 from models.cost import SacCardCost
-from models.game_card.counter_tokens import PLUS_ONE_ZERO, PUPA, STORAGE, DOOM, WIND, STUN, SCREAM, MIRE, PLUS_ONE, \
-    CHARGE
+from models.game_card.counter_tokens import DOOM, SCREAM
 from models.effects.listeners_misc import ArtifactPossessionActivation
-from models.effects.resolvers_a_to_e import BloodLust
-from models.events_all import AbilityActivatedEvent, CombatEndEvent, UpkeepEvent, DiscardStepEvent, StateBasedEvent, \
-    DrawStepEvent
+from models.events_all import AbilityActivatedEvent, UpkeepEvent, DrawStepEvent
 from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
 
-class TestCardsAtoC(unittest.TestCase):
+class TestCardsA(unittest.TestCase):
     def setUp(self):
         self.g = TestGame()
         self.gs = self.g.gs
