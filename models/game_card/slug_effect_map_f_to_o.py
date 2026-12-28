@@ -349,7 +349,7 @@ MAP: dict[str, list[EffSpec]] = {
     'mirror-universe': [Activated('T', ExchangeLifeTotals(), allowed_phases=[Phase.UPKEEP],
                                   allowed_p_turn_func=CF.owner(), extra_costs=[SacSelfCost()])],
     'mishras-factory': [Activated('T', AddMana('C'), CF.owner(), is_mana_ability=True, text='Add {C}'),
-                        Activated('1', BecomeCreature(2, 2, 'Assembly-Worker', True), CF.self(), text='Become 2/2'),
+                        Activated('1', BecomeCreature(2, 2, 'Assembly-Worker', True, CF.self()), text='Become 2/2'),
                         Activated('T', Pump(1, 1, True), CF.assembly_workers(), text='Pump Assembly-Worker')],
     'mishras-workshop': [Activated('T', AddMana('C', 3), is_mana_ability=True)],
     'moat': [GenTrig((On(CanAttackQueryEvent).where(EC().attacker_is_flier()).modify(Deny())))],
