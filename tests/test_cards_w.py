@@ -6,7 +6,7 @@ from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
 
-class TestCardsWXYZ(unittest.TestCase):
+class TestCardsW(unittest.TestCase):
     def setUp(self):
         self.g = TestGame()
         self.gs = self.g.gs
@@ -230,48 +230,6 @@ class TestCardsWXYZ(unittest.TestCase):
 
     def test_wyluli_wolf(self):
         """{T}: Target creature gets +1/+1 until end of turn."""
-
-    def test_xenic_poltergeist(self):
-        """Until your next upkeep, target noncreature artifact becomes an artifact creature w PT each = to its MV"""
-        target = self.g.battlefield('sol-ring')  # 1
-        card = self.g.battlefield('xenic-poltergeist')
-        aa = card.activated_abilities[0]
-
-        self.g.next_turn()
-        self.g.activate_ability(aa, target)
-        self.assertTrue(target.is_creature)
-        self.assertEqual(1, target.toughness)
-
-        self.g.next_turn(True)
-        self.assertTrue(target.is_creature)
-        self.assertEqual(1, target.toughness)
-
-        self.g.next_turn(True)
-        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
-        self.assertFalse(target.is_creature)
-        self.assertEqual(0, target.toughness)
-
-    def test_xira_arien(self):
-        """Flying {BRG}, {T}: Target player draws a card."""
-
-    def test_yawgmoth_demon(self):
-        """At your upkeep, you may sac an artifact, else tap this creature & it deals 2 damage to you."""
-
-    def test_ydwen_efreet(self):
-        """Whenever YE blocks, flip a coin.
-        If you lose the flip, remove YE from combat & it can't block this turn.
-        Creatures it was blocking that had become blocked by only YE this combat become unblocked."""
-
-    def test_zombie_master(self):
-        """Other Zombie creatures have swampwalk.  Other Zombies have '{B}: Regenerate this permanent.'"""
-        card = self.g.battlefield('zombie-master')
-        zombie = self.g.battlefield('scathe-zombies')  # vanilla card w no abilities
-        self.assertIn(KW.SWAMPWALK, zombie.keyword_abilities)
-        self.assertNotEqual([], zombie.activated_abilities)
-
-        self.gs.pile_mgr.destroy(card)
-        self.assertNotIn(KW.SWAMPWALK, zombie.keyword_abilities)
-        self.assertEqual([], zombie.activated_abilities)
 
 
 if __name__ == '__main__':
