@@ -485,6 +485,10 @@ class CF:
                               if c is not s]
 
     @staticmethod
+    def other_orcs():
+        return lambda gs, s: [c for c in gs.card_filter.in_play().by_sub_type('Orc').result() if c is not s]
+
+    @staticmethod
     def other_zombies():
         return lambda gs, s: [c for c in gs.card_filter.in_play().creatures().by_sub_type('Zombie').result()
                               if c is not s]
