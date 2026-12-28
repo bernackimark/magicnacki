@@ -343,7 +343,7 @@ class DiscardHand(Resolver):
     """Discards entire hand; if a target is not provided it is assumed to be the opponent"""
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
         target = t if t is not None else flip(source.owner_id)
-        for card in gs.hands[target]:
+        for card in gs.hands[target][:]:
             gs.pile_mgr.discard(card, source)
 
 class DrawCardsActivePlayer(Resolver):
