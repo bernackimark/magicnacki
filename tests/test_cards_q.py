@@ -1,20 +1,9 @@
 import unittest
 
-from models.actions.ability_pipeline import AbilityPipeline
-from models.actions.cast import CastPermanentAction, CastWithNoSpellEffect
-from models.actions.advance_phase import PassTheTurn
-from models.actions.stack_accept_counter import PassPriority
-from models.constants import KW, Zone
-from models.cost import SacCardCost
-from models.game_card.counter_tokens import PLUS_ONE
-from models.effects.resolvers_generic import RevealHands, Steal
-from models.effects.resolvers_p_to_z import Sindbad
-from models.events_all import StateBasedEvent, EndStepEvent, UpkeepEvent, BlockEvent
-from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
 
-class TestCardsQRS(unittest.TestCase):
+class TestCardsQ(unittest.TestCase):
     def setUp(self):
         self.g = TestGame()
         self.gs = self.g.gs
