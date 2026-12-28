@@ -474,8 +474,6 @@ class ManaDrain(Resolver):
     """Counter target spell. At your next main phase, add {C} = spell's mana value."""
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
         from models.effects.listeners_misc import ManaDrainMainPhase
-        if not isinstance(t, AbilityPipeline):
-            raise TypeError(f'{source.props.name} needs to target an Action')
         gs.action_stack.remove(t)
         gs.pile_mgr.move_card(t.source, Zone.GRAVEYARD, cause='countered', emit_zone_event=False)
         gs.event_mgr.register(ManaDrainMainPhase(t.source.props.mana_value), source)
