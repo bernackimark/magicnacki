@@ -708,7 +708,11 @@ class Steal(Resolver):
         gs.event_mgr.emit(StateBasedEvent())
 
 class TapCard(Resolver):
+    def __init__(self, target_func: Callable | None = None):
+        self.target_func = target_func
+
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
+        t = self.target_func(gs, source) if self.target_func else t
         t.tap()
 
 class TapCards(Resolver):
