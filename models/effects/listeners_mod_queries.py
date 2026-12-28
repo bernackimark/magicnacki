@@ -322,7 +322,7 @@ class IvoryGuardians(Listener):
     modifies = 'pt'
 
     def on_event(self, gs: GameState, source: GameCard, event: ModQueryEvent) -> None:
-        if event.card.props.slug != 'ivory-guardians':
+        if source is not event.card:
             return
         ivory_guardians_cnt = len(gs.card_filter.in_play().by_slug('ivory-guardians').result())
         if gs.card_filter.on_player_board(flip(event.card.owner_id)).non_token().red().permanents().result():
