@@ -481,7 +481,7 @@ class PowerSurge(Listener):
     listens_to = UpkeepEvent
 
     def on_event(self, gs: GameState, source: GameCard, event: UpkeepEvent):
-        untapped_lands = gs.card_filter.in_play().untapped().lands().result()
+        untapped_lands = gs.card_filter.on_player_board(event.active_player).untapped().lands().result()
         if untapped_lands:
             gs.apply_damage(source, len(untapped_lands), gs.player_turn_idx)
 
