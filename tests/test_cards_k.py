@@ -1,6 +1,8 @@
 import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
+from models.constants import KW
+from models.game_card.counter_tokens import PLUS_ONE
 from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
@@ -11,6 +13,22 @@ class TestCardsK(unittest.TestCase):
 
     def test_karakas(self):
         """{T}: Add {W}. {T}: Return target legendary creature to its owner's hand."""
+        card = self.g.battlefield('karakas')
+        legend = self.g.battlefield('nicol-bolas')
+        opp_legend = self.g.battlefield('chromium', owner=1)
+        self.g.battlefield('scryb-sprites')
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['W'])
+        self.g.next_turn()
+
+        # validate targeting
+        eff_spec = card.activated_abilities[1].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([legend, opp_legend], targets)
+
+        self.g.activate_ability(card.activated_abilities[1], opp_legend)
+        self.assertIn(opp_legend, self.gs.hands[1])
 
     def test_karma(self):
         """At each player's upkeep, this enchantment deals damage to that player = number of Swamps they control."""
@@ -27,12 +45,42 @@ class TestCardsK(unittest.TestCase):
 
     def test_kei_takahashi(self):
         """{T}: Prevent the next 2 damage that would be dealt to target creature this turn."""
+        card = self.g.battlefield('kei-takahashi')
+        target = self.g.battlefield('grizzly-bears')
+        self.g.activate_ability(card.activated_abilities[0], target)
+
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, target, bolt.abilities[0], 1)
+        self.assertEqual(1, target.damage_received_this_turn)
+
+        self.g.next_turn()
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, target, bolt.abilities[0], 1)
+        self.assertIn(target, self.g.gy[0])
 
     def test_keldon_warlord(self):
         """Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control."""
+        non_wall = self.g.battlefield('grizzly-bears')
+        self.g.battlefield('wall-of-spears')
+        self.g.battlefield('grizzly-bears', owner=1)
+        card = self.g.battlefield('keldon-warlord')
+        self.assertEqual((2, 2), (card.power, card.toughness))
 
     def test_khabal_ghoul(self):
         """At each end step, put a +1/+1 counter on this creature for each creature that died this turn."""
+        card = self.g.battlefield('khabal-ghoul')
+        c1 = self.g.battlefield('merfolk-assassin')
+        self.gs.pile_mgr.destroy(c1)
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(1, card.counters.get_count(PLUS_ONE))
+
+        self.g.next_turn(True)
+        c2 = self.g.battlefield('scryb-sprites')
+        c3 = self.g.battlefield('scryb-sprites')
+        self.gs.pile_mgr.destroy(c2)
+        self.gs.pile_mgr.destroy(c3)
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(3, card.counters.get_count(PLUS_ONE))
 
     def test_killer_bees(self):
         """Flying {G}: This creature gets +1/+1 until end of turn."""
@@ -47,9 +95,33 @@ class TestCardsK(unittest.TestCase):
 
     def test_king_suleiman(self):
         """{T}: Destroy target Djinn or Efreet."""
+        card = self.g.battlefield('king-suleiman')
+        djinn = self.g.battlefield('erhnam-djinn')
+        efreet = self.g.battlefield('junun-efreet', owner=1)
+        self.g.battlefield('grizzly-bears')
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([djinn, efreet], targets)
+
+        self.g.activate_ability(card.activated_abilities[0], efreet)
+        self.assertIn(efreet, self.g.gy[1])
+        self.assertIn(djinn, self.gs.boards[0])
 
     def test_kird_ape(self):
         """This creature gets +1/+2 as long as you control a Forest."""
+        card = self.g.battlefield('kird-ape')
+        self.assertEqual(card.base_pt, (card.power, card.toughness))
+
+        self.g.battlefield('forest', owner=1)
+        self.assertEqual(card.base_pt, (card.power, card.toughness))
+
+        forest = self.g.battlefield('forest')
+        self.assertEqual((card.props.power + 1, card.props.toughness + 2), (card.power, card.toughness))
+
+        self.gs.pile_mgr.destroy(forest)
+        self.assertEqual(card.base_pt, (card.power, card.toughness))
 
     def test_kismet(self):
         """Artifacts, creatures, and lands your opponents control enter tapped"""
@@ -66,19 +138,68 @@ class TestCardsK(unittest.TestCase):
 
     def test_kobold_drill_sergeant(self):
         """Other Kobold creatures you control get +0/+1 and have trample."""
+        card = self.g.battlefield('kobold-drill-sergeant')
+        kobold = self.g.battlefield('kobold-overlord')
+        opp_kobold = self.g.battlefield('kobold-overlord', owner=1)
+        non = self.g.battlefield('ornithopter')
+
+        self.assertEqual((card.props.power, card.props.toughness), (card.power, card.toughness))
+        self.assertEqual((kobold.props.power, kobold.props.toughness + 1), (kobold.power, kobold.toughness))
+        self.assertEqual((opp_kobold.props.power, opp_kobold.props.toughness), (opp_kobold.power, opp_kobold.toughness))
+        self.assertEqual((non.props.power, non.props.toughness), (non.power, non.toughness))
+        self.assertIn(KW.TRAMPLE, kobold.keyword_abilities)
+        self.assertNotIn(KW.TRAMPLE, card.keyword_abilities)
 
     def test_kobold_overlord(self):
         """First strike Other Kobold creatures you control have first strike."""
+        card = self.g.battlefield('kobold-overlord')
+        kobold = self.g.battlefield('kobold-drill-sergeant')
+        opp_kobold = self.g.battlefield('kobold-drill-sergeant', owner=1)
+        non = self.g.battlefield('ornithopter')
+
+        self.assertIn(KW.FIRST_STRIKE, kobold.keyword_abilities)
+        self.assertIn(KW.FIRST_STRIKE, card.keyword_abilities)
+        self.assertNotIn(KW.FIRST_STRIKE, non.keyword_abilities)
 
     def test_kobold_taskmaster(self):
         """Other Kobold creatures you control get +1/+0."""
+        card = self.g.battlefield('kobold-taskmaster')
+        kobold = self.g.battlefield('kobold-overlord')
+        opp_kobold = self.g.battlefield('kobold-overlord', owner=1)
+        non = self.g.battlefield('ornithopter')
+
+        self.assertEqual((card.props.power, card.props.toughness), (card.power, card.toughness))
+        self.assertEqual((kobold.props.power + 1, kobold.props.toughness), (kobold.power, kobold.toughness))
+        self.assertEqual((opp_kobold.props.power, opp_kobold.props.toughness), (opp_kobold.power, opp_kobold.toughness))
+        self.assertEqual((non.props.power, non.props.toughness), (non.power, non.toughness))
 
     def test_kormus_bell(self):
         """All Swamps are 1/1 black creatures that are still lands."""
+        card = self.g.battlefield('kormus-bell')
+        swamp = self.g.battlefield('swamp')
+        island = self.g.battlefield('island')
+        opp_swamp = self.g.battlefield('swamp', owner=1)
+
+        self.assertEqual((1, 1), (swamp.power, swamp.toughness))
+        self.assertEqual((0, 0), (island.power, island.toughness))
+        self.assertEqual((1, 1), (opp_swamp.power, opp_swamp.toughness))
+
+        self.g.next_turn()
+        self.assertTrue(self.gs.perm_querier.can_attack(swamp))
+        self.assertFalse(self.gs.perm_querier.can_attack(island))
+        self.assertTrue(self.gs.perm_querier.can_attack(opp_swamp))
 
     def test_kry_shield(self):
         """{2}, {T}: Prevent all damage that would be dealt EOT by target creature you control.
         That creature gets +0/+X until end of turn, where X is its mana value."""
+        card = self.g.battlefield('kry-shield')
+        self.g.mana('WW')
+        target = self.g.battlefield('grizzly-bears')
+        self.g.activate_ability(card.activated_abilities[0], target)
+
+        self.g.combat(target, None)
+        self.assertEqual([20, 20], self.gs.life)
+        self.assertEqual((2, 4), (target.power, target.toughness))
 
     def test_kudzu(self):
         """When host becomes tapped, destroy it. Host may attach this Aura to a land of their choice."""
