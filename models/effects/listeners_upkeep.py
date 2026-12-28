@@ -150,7 +150,7 @@ class DemonicHordesUpkeep(Listener):
         source.tap()
         gs.action_on_idx = flip(source.owner_id)
         options = [CO(f"Sac opponent's {c}",
-                      lambda c=c: DemonicHordesUpkeep._opp_sacrifices_land(gs, source, c)) for c in your_lands]
+                      lambda card=c: DemonicHordesUpkeep._opp_sacrifices_land(gs, source, card)) for c in your_lands]
         gs.choice_mgr.queue(ChoiceAction(options))
 
     @staticmethod
@@ -179,7 +179,7 @@ class DropOfHoney(Listener):
             gs.pile_mgr.destroy(creatures_w_min_power[0], allow_regeneration=False)
             return
 
-        options = [CO(f"Destroy {c}", lambda: gs.pile_mgr.destroy(c, False)) for c in creatures_w_min_power]
+        options = [CO(f"Destroy {c}", lambda card=c: gs.pile_mgr.destroy(card, False)) for c in creatures_w_min_power]
         gs.choice_mgr.queue(ChoiceAction(options))
 
 class ElderSpawnUpkeep(Listener):
@@ -195,7 +195,7 @@ class ElderSpawnUpkeep(Listener):
             gs.apply_damage(s, 6, s.owner_id)
             return
 
-        options = [CO(f'Sac {i}', lambda: gs.pile_mgr.sacrifice(i)) for i in your_islands] + \
+        options = [CO(f'Sac {i}', lambda island=i: gs.pile_mgr.sacrifice(island)) for i in your_islands] + \
                   [CO(f'Sac {s} & it deals 6 damage to you', lambda: self.sac_w_damage(gs, s, 6))]
         gs.choice_mgr.queue(ChoiceAction(options))
 
@@ -300,7 +300,7 @@ class GiantSlugUpkeep(Listener):
         if event.active_player != s.owner_id:
             return
         kwa_options = (KW.FORESTWALK, KW.ISLANDWALK, KW.ISLANDWALK, KW.PLAINSWALK, KW.SWAMPWALK)
-        options = [CO(f'{s} gains {o}', lambda: s.modifiers.append(KWAMod(s=s, item=o))) for o in kwa_options]
+        options = [CO(f'{s} gains {o}', lambda opt=o: s.modifiers.append(KWAMod(s=s, item=opt))) for o in kwa_options]
         gs.choice_mgr.queue(ChoiceAction(options))
 
 class Halfdane(Listener):
@@ -362,7 +362,7 @@ class LandTax(Listener):
         basic_lands = [c for slug, cards in basic_slug_lands.items() for c in cards]
         combo_set = {combo for r in range(1, 4) for combo in combinations(basic_lands, r)}
         options = [CO(f"Tutor {', '.join([c for c in list(combo)])}",
-                      lambda: self.tutor_cards(gs, s.owner_id, list(combo), Zone.HAND)) for combo in combo_set]
+                      lambda com=combo: self.tutor_cards(gs, s.owner_id, list(com), Zone.HAND)) for combo in combo_set]
         gs.choice_mgr.queue(ChoiceAction(options, may=True))
 
     @staticmethod
@@ -418,7 +418,7 @@ class LordOfThePitUpkeep(Listener):
         if not your_other_creatures:
             gs.apply_damage(source, 7, source.owner_id)
             return
-        options = [CO(f'Sac {c} to {source}', lambda: gs.pile_mgr.sacrifice(c)) for c in your_other_creatures]
+        options = [CO(f'Sac {c} to {source}', lambda cr=c: gs.pile_mgr.sacrifice(cr)) for c in your_other_creatures]
         gs.choice_mgr.queue(ChoiceAction(options))
 
 class ManaVortexUpkeep(Listener):
@@ -431,7 +431,7 @@ class ManaVortexUpkeep(Listener):
         if len(your_lands) == 1:
             gs.pile_mgr.sacrifice(your_lands[0])
             return
-        options = [CO(f'Sac {land}', lambda: gs.pile_mgr.sacrifice(land)) for land in your_lands]
+        options = [CO(f'Sac {land}', lambda la=land: gs.pile_mgr.sacrifice(la)) for land in your_lands]
         gs.choice_mgr.queue(ChoiceAction(options))
 
 class NetherShadow(Listener):
@@ -464,7 +464,7 @@ class PowerLeak(Listener):
         else:
             pay_mana_options = (0, 1, 2)
         options = [CO(f'Pay {mana_amt} mana & take {2 - mana_amt} from {source}',
-                      lambda: self.pay_mana_take_damage(gs, host_owner, source, mana_amt, 2 - mana_amt))
+                      lambda ma=mana_amt: self.pay_mana_take_damage(gs, host_owner, source, ma, 2 - ma))
                    for mana_amt in pay_mana_options]
         gs.choice_mgr.queue(ChoiceAction(options))
 
@@ -629,7 +629,7 @@ class SerendibDjinn(Listener):
             gs.pile_mgr.sacrifice(source)
             return
         options = [CO(f"Sac {c}{' & take 3 damage' if c.is_island else ''}",
-                      lambda: self.sac_w_damage(gs, source, c, 3 if c.is_island else 0)) for c in your_lands]
+                      lambda card=c: self.sac_w_damage(gs, source, card, 3 if card.is_island else 0)) for c in your_lands]
         gs.choice_mgr.queue(ChoiceAction(options))
 
     @staticmethod
@@ -646,7 +646,7 @@ class ShapeshifterUpkeep(Listener):
         if event.active_player != source.owner_id:
             return
         options = [CO(f"Set {source}'s power to {n} & toughness to {7 - n}",
-                      lambda: self.variable_pt_mod(source, n)) for n in range(8)]
+                      lambda num=n: self.variable_pt_mod(source, num)) for n in range(8)]
         gs.choice_mgr.queue(ChoiceAction(options))
 
     @staticmethod
@@ -685,7 +685,7 @@ class TetravusUpkeepCreate(Listener):
         if not ctr_cnt:
             return
         options = [CO(f'Remove {i} counter(s) from {s} to create {i} Tetravite artifact creature(s)',
-                      lambda i=i: self.create_tokens(gs, s, i)) for i in range(1, ctr_cnt + 1)]
+                      lambda idx=i: self.create_tokens(gs, s, idx)) for i in range(1, ctr_cnt + 1)]
         gs.choice_mgr.queue(ChoiceAction(options, may=True))
 
     @staticmethod
@@ -707,7 +707,7 @@ class TetravusUpkeepExile(Listener):
             return
         combos = [combo for r in range(1, len(tetravites) + 1) for combo in combinations(tetravites, r=r)]
         options = [CO(f'Exile {len(combo)} Tetravite(s) to add that many +1/+1 counters to {s}',
-                      lambda: self.exile_tokens(gs, s, combo)) for combo in combos]
+                      lambda com=combo: self.exile_tokens(gs, s, com)) for combo in combos]
         gs.choice_mgr.queue(ChoiceAction(options, may=True))
 
     @staticmethod
@@ -817,7 +817,7 @@ class YawgmothDemon(Listener):
             s.tap()
             gs.apply_damage(s, 2, s.owner_id)
             return
-        options = [CO(f'Sac {a}', lambda: gs.pile_mgr.sacrifice(a)) for a in your_artifacts] + \
+        options = [CO(f'Sac {a}', lambda art=a: gs.pile_mgr.sacrifice(art)) for a in your_artifacts] + \
                   [CO(f'{s} taps and deals 2 damage to you', lambda: self.yd_unpaid_upkeep(gs, s))]
         gs.choice_mgr.queue(ChoiceAction(options))
 
