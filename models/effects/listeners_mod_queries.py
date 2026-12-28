@@ -378,7 +378,7 @@ class LivingPlane(Listener):
     modifies = ('type', 'pt')
 
     def on_event(self, gs: GameState, source: GameCard, event: ModQueryEvent) -> None:
-        if event.card not in gs.card_filter.in_play().by_sub_type('Land').result():
+        if event.card not in gs.card_filter.in_play().by_type('Land').result():
             return
         if event.query == 'type':
             event.mods.append(TypeMod(s=source, add_or_remove='add', item='Creature'))
