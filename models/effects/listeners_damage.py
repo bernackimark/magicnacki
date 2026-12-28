@@ -256,9 +256,9 @@ class LivingArtifactOnDamage(Listener):
     listens_to = DamageResolvedEvent
 
     def on_event(self, gs: GameState, source: GameCard, event: DamageResolvedEvent):
-        if event.target is not source:
+        if not source.host or event.target is not source.host.owner_id:
             return
-        source.counters.add_counter(VITALITY)
+        source.counters.add_counter(VITALITY, event.amt)
 
 class NafsAsp(Listener):
     """Whenever NA deals damage to opp, at any point up to their next draw phase, opp pays {1} or loses 1 life.
