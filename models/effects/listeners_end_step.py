@@ -39,7 +39,7 @@ class InfiniteAuthorityEndStep(Listener):
         from models.events_all import DiesEvent
         if not source.host:
             return
-        other_combatants = gs.card_filter.combating_against(source.host).result()
+        other_combatants = gs.card_filter.combatted_against(source.host).result()
         for e in gs.event_mgr.get_events(gs.turn_mgr.turn_number, DiesEvent):
             if e.card in other_combatants:
                 source.host.counters.add_counter(PLUS_ONE)
