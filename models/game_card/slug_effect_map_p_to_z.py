@@ -42,7 +42,7 @@ from ..effects.listeners_tap_untap import TawnossCoffinUntap, RasputinDreamweave
 from ..effects.listeners_end_step import SeasonOfTheWitchEndStep, VoodooDollEndStep
 from ..effects.listeners_draw_discard import PsychicPurgeDiscard, SylvanLibrary
 from ..effects.listeners_dies import PersonalIncarnationDies, SengirVampire, PuppetMaster, \
-    SandalsOfAbdallahIfCreatureDies, Reincarnation, TakklemaggotHostDies
+    SandalsOfAbdallahIfCreatureDies, Reincarnation, TakklemaggotHostDies, RukhEgg
 from ..effects.listeners_damage import RockHydraAutoDamagePrevent, SpiritLink, ReverseDamage
 from ..effects.listeners_cost import PlanarGate, PowerArtifact, StoneCalendar
 from ..effects.listeners_combat import Sentinel, YdwenEfreet, TheWretched, SpittingSlugA, SpittingSlugB
@@ -157,7 +157,7 @@ MAP: dict[str, list[EffSpec]] = {
                              Triggered(RogahhOfKherKeepUpkeep())],
     'royal-assassin': [Activated('T', Destroy(), CF.tapped_creatures())],
     'rubinia-soulsinger': [Activated('T', Steal(return_on_untap=True), CF.opp_creatures()), Triggered(OptionalUntap())],
-    'rukh-egg': [GenTrig(On(DiesEvent).where(EC().card_is_source()).then(CreateTokenCreature('rukh')))],
+    'rukh-egg': [Triggered(RukhEgg())],
     'rust': [Spell(CounterSpell(), CF.spells_artifact_aa())],
     'sacrifice': [Spell(SacrificeOnCast(), extra_costs=[SacCardCost(CF.your_creatures())])],
     'safe-haven': [Activated('2T', SafeHaven(), CF.your_creatures()), Triggered(SafeHavenUpkeep())],
