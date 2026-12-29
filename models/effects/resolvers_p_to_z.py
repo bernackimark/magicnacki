@@ -325,6 +325,13 @@ class SafeHaven(Resolver):
             source.extras['cards_exiled'] = set()
         source.extras['cards_exiled'].add(t)
 
+class Sentinel(Resolver):
+    """Indefinitely change Sentinel's base T to 1 + power of target creature blocking or blocked by this creature"""
+    @Resolver.target_required
+    def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
+        new_t = t.power + 1
+        source.modifiers.append(PTMod(s=source, p_adj=0, t_adj=new_t - source.toughness))
+
 class ShapeshifterCast(Resolver):
     """At cast & at your upkeep, choose a number 0-7 (n). Shapeshifter's power = n, toughness = 7 - n"""
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:

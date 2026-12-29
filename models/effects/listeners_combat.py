@@ -46,21 +46,6 @@ class GiantShark(Listener):
             s.modifiers.append(PTMod(s=s, p_adj=2, expires='EOT'))
             s.modifiers.append(KWAMod(s=s, item=KW.TRAMPLE, expires='EOT'))
 
-
-class Sentinel(Listener):
-    """Indefinitely change Sentinel's base T to 1 + power of target creature blocking or blocked by this creature"""
-    listens_to = BlockEvent
-
-    def on_event(self, gs: GameState, s: GameCard, event: BlockEvent):
-        if event.attacker is s:
-            other = event.blocker
-        elif event.blocker is s:
-            other = event.attacker
-        else:
-            return
-        new_t = other.power + 1
-        s.modifiers.append(PTMod(s=s, p_adj=0, t_adj=new_t - s.toughness))
-
 class SpittingSlugA(Listener):
     """Whenever SS is blocked, {1G} to grant SS first strike EOT, else each blocker gains first strike EOT"""
     listens_to = BlockEvent
