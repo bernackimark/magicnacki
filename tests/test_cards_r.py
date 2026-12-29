@@ -5,7 +5,8 @@ from models.actions.cast import CastWithNoSpellEffect
 from models.actions.advance_phase import PassTheTurn
 from models.actions.stack_accept_counter import PassPriority
 from models.constants import KW
-from models.game_card.counter_tokens import PLUS_ONE
+from models.cost import RemoveCounterCost
+from models.game_card.counter_tokens import PLUS_ONE, DREAM, CHARGE
 from models.effects.resolvers_generic import RevealHands, Steal
 from models.events_all import EndStepEvent, UpkeepEvent
 from models.systems.phase import Phase
@@ -19,9 +20,27 @@ class TestCardsR(unittest.TestCase):
 
     def test_rabid_wombat(self):
         """Vigilance This creature gets +2/+2 for each Aura attached to it."""
+        card = self.g.battlefield('rabid-wombat')  # 0/1
+        holy = self.g.hand('holy-strength')  # +1/+2
+        unholy = self.g.hand('unholy-strength')  # +2/+1
+
+        self.g.cast_and_accept(holy, card, holy.abilities[0])
+        self.assertTrue((3, 5), (card.power, card.toughness))
+
+        self.g.cast_and_accept(unholy, card, unholy.abilities[0])
+        self.assertTrue((7, 7), (card.power, card.toughness))
 
     def test_radjan_spirit(self):
         """{T}: Target creature loses flying until end of turn."""
+        card = self.g.battlefield('radjan-spirit')
+        flier = self.g.battlefield('serra-angel', owner=1)
+        non_flier = self.g.battlefield('grizzly-bears', owner=1)
+
+        self.g.activate_ability(card.activated_abilities[0], flier)
+        self.assertNotIn(KW.FLYING, flier.keyword_abilities)
+
+        self.g.activate_ability(card.activated_abilities[0], non_flier)
+        self.assertNotIn(KW.FLYING, non_flier.keyword_abilities)
 
     def test_rag_man(self):
         """{BBB}, {T}: Opp reveals their hand and discards a creature card at random. Activate only during your turn"""
@@ -51,9 +70,31 @@ class TestCardsR(unittest.TestCase):
 
     def test_ragnar(self):
         """{GWU}, {T}: Regenerate target creature."""
+        card = self.g.battlefield('ragnar')
+        self.g.mana('GWU')
+        target = self.g.battlefield('grizzly-bears')
+        bolt = self.g.hand('lightning-bolt', owner=1)
+
+        self.g.activate_ability(card.activated_abilities[0], target)
+        self.g.cast_and_accept(bolt, target, bolt.abilities[0], 1)
+        self.assertTrue(target.is_tapped)
+        self.assertEqual(0, target.damage_received_this_turn)
+        self.assertIn(target, self.gs.boards[0])
 
     def test_raise_dead(self):
         """Return target creature card from your graveyard to your hand."""
+        card = self.g.hand('raise-dead')
+        target = self.g.graveyard('grizzly-bears')
+        self.g.graveyard('ornithopter', owner=1)
+        self.g.graveyard('sol-ring')
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([target], targets)
+
+        self.g.cast_and_accept(card, target, eff_spec)
+        self.assertIn(target, self.gs.hands[0])
 
     def test_rakalite(self):
         """{2}: Prevent the next 1 damage that would be dealt to any target this turn. Bounce Rakalite at end step."""
@@ -70,16 +111,79 @@ class TestCardsR(unittest.TestCase):
 
     def test_ramses_overdark(self):
         """{T}: Destroy target enchanted creature."""
+        card = self.g.battlefield('ramses-overdark')
+        aura = self.g.hand('holy-strength')
+        host = self.g.battlefield('grizzly-bears')
+        self.g.cast_and_accept(aura, host, aura.abilities[0])
+        self.g.battlefield('scryb-sprites')
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([host], targets)
+
+        self.g.activate_ability(card.activated_abilities[0], host)
+        self.assertIn(host, self.g.gy[0])
+        self.assertIn(aura, self.g.gy[0])
 
     def test_rapid_fire(self):
         """Cast this spell only before blockers are declared.
         Target creature gains first strike EOT. If it doesn't have rampage, that creature gains rampage 2 EOT."""
+        card = self.g.hand('rapid-fire')
+        self.g.mana_for(card)
+        attacker = self.g.battlefield('grizzly-bears')
+
+        self.gs.phase_mgr.set_phase(Phase.SECOND_MAIN)
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[attacker])
+        self.assertFalse(pipe.can_begin())
+
+        self.g.next_turn()
+        self.gs.combat_mgr.create_combat(attacker)
+        self.g.cast_and_accept(card, attacker, card.abilities[0])
+        self.assertIn(KW.FIRST_STRIKE, attacker.keyword_abilities)
+        self.assertIn(KW.RAMPAGE_2, attacker.keyword_abilities)
+
+        self.g.next_turn()
+        self.assertEqual([], attacker.keyword_abilities)
 
     def test_rasputin_dreamweaver(self):
         """RD ETB w 7 dream counters.
-        Remove a dream counter from R: Add {C}.
-        Remove a dream counter from R: Prevent the next 1 damage that would be dealt to R EOT.
-        At your upkeep, if R started the turn untapped, add a dream ctr. R can't have > 7 dream counters on it."""
+        Remove a dream counter from RD: Add {C}.
+        Remove a dream counter from RD: Prevent the next 1 damage that would be dealt to R EOT.
+        At your upkeep, if RD started the turn untapped, add a dream ctr. RD can't have > 7 dream counters on it."""
+        card = self.g.hand('rasputin-dreamweaver')  # 4/1
+        self.g.cast_and_accept(card, None, card.abilities[4])
+        self.assertEqual(7, card.counters.get_count(DREAM))
+
+        # 7 dream counter max
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual(7, card.counters.get_count(DREAM))
+
+        # Dream counter for {C}
+        add_c_pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                                     selected_extra_costs=[RemoveCounterCost(DREAM)])
+        add_c_pipe.advance()
+        add_c_pipe.resolve_ability()
+        self.assertEqual(6, card.counters.get_count(DREAM))
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['C'])
+
+        # Dream counter for Prevent 1 Damage
+        prevent_1 = AbilityPipeline(0, self.gs, card, card.activated_abilities[1].eff_spec,
+                                    selected_extra_costs=[RemoveCounterCost(DREAM)])
+        prevent_1.advance()
+        prevent_1.resolve_ability()
+        self.assertEqual(5, card.counters.get_count(DREAM))
+        timmy = self.g.battlefield('prodigal-sorcerer', owner=1)
+        self.g.cast_and_accept(timmy, card, timmy.activated_abilities[0].eff_spec, 1)
+        self.assertEqual(0, card.damage_received_this_turn)
+        self.assertIn(card, self.gs.boards[0])
+
+        # Started turn untapped w fewer than 7 counters, add a counter
+        card.untap()
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual(6, card.counters.get_count(DREAM))
 
     def test_recall(self):
         """Discard X cards, then return X cards from your graveyard to your hand. Exile Recall."""
@@ -108,16 +212,88 @@ class TestCardsR(unittest.TestCase):
 
     def test_reconstruction(self):
         """Return target artifact card from your graveyard to your hand."""
+        card = self.g.hand('reconstruction')
+        target = self.g.graveyard('sol-ring')
+        self.g.graveyard('sol-ring', owner=1)
+        self.g.graveyard('grizzly-bears')
 
-    def test_red_elemental_blast(self):
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([target], targets)
+
+        self.g.cast_and_accept(card, target, eff_spec)
+        self.assertIn(target, self.gs.hands[0])
+
+    def test_red_elemental_blast_a(self):
         """Choose one - * Counter target blue spell. * Destroy target blue permanent."""
+        card = self.g.hand('red-elemental-blast')
+        merfolk = self.g.hand('merfolk-assassin', owner=1)
+        ring = self.g.hand('sol-ring', owner=1)
+        self.g.mana_for(card)
+        self.g.mana_for(merfolk)
+        self.g.mana_for(ring)
+
+        # push merfolk & ring onto stack
+        CastWithNoSpellEffect(1, self.gs, merfolk).play()
+        CastWithNoSpellEffect(1, self.gs, ring).play()
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        target_cards = [spell.source for spell in eff_spec.target_spec.get_targets(self.gs, card, eff_spec)]
+        self.assertEqual([merfolk], target_cards)
+        target_spells = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+
+        # push counterspell (countering merfolk) onto the stack
+        card_pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[target_spells[0]])
+        card_pipe.advance()
+
+        # resolve the stack & validate merfolk was countered but sol-ring was not
+        self.g.resolve_stack()
+        self.assertIn(merfolk, self.g.gy[1])
+        self.assertIn(ring, self.gs.boards[1])
+
+    def test_red_elemental_blast_b(self):
+        """Choose one - * Counter target blue spell. * Destroy target blue permanent."""
+        card = self.g.hand('red-elemental-blast')
+        b1 = self.g.battlefield('merfolk-assassin', owner=1)
+        b2 = self.g.battlefield('sunken-city', owner=1)
+        self.g.battlefield('grizzly-bears', owner=1)
+
+        # validate targeting
+        eff_spec = card.abilities[1]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([b1, b2], targets)
+
+        self.g.cast_and_accept(card, b2, eff_spec)
+        self.assertIn(b2, self.g.gy[1])
 
     def test_red_mana_battery(self):
         """{2}, {T}: Put a charge counter on RMB.
         {T}, Remove any number of charge counters from RMB: Add {R} + {R} * each charge counter removed this way."""
+        card = self.g.battlefield('red-mana-battery')
+        self.g.mana('WW')
+        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.assertEqual(1, card.counters.get_count(CHARGE))
+
+        self.g.next_turn()
+        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.assertEqual(2, card.counters.get_count(CHARGE))
+
+        self.g.next_turn()
+        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[1].eff_spec, x_value=2)
+        pipeline.advance()
+        pipeline.resolve_ability()
+        self.assertEqual(0, card.counters.get_count(CHARGE))
+        self.assertEqual(3, self.gs.mana_pools[0].available_mana['R'])
 
     def test_red_ward(self):
         """Enchant creature Enchanted creature has protection from red. This effect doesn't remove this Aura."""
+        card = self.g.hand('red-ward')
+        host = self.g.battlefield('white-knight')
+        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.assertIn(KW.PROTECTION_FROM_RED, host.keyword_abilities)
+        self.assertIs(card.host, host)
 
     def test_reflecting_mirror(self):
         """{XX}, {T}: Change the target of target spell from you to your opponent, X = MV of that spell"""
@@ -158,9 +334,31 @@ class TestCardsR(unittest.TestCase):
     def test_regeneration(self):
         """{G}: Regenerate host.
         (The next time host would be destroyed EOT, instead tap & remove it from combat, and heal all damage on it.)"""
+        card = self.g.hand('regeneration')
+        host = self.g.battlefield('grizzly-bears')
+        self.g.cast_and_accept(card, host, card.abilities[0])
+
+        self.g.activate_ability(card.activated_abilities[0])
+        blocker = self.g.battlefield('shivan-dragon', owner=1)
+        self.g.combat(host, blocker)
+        self.assertIn(host, self.gs.boards[0])
+        self.assertTrue(host.is_tapped)
+        self.assertEqual(0, host.damage_received_this_turn)
 
     def test_regrowth(self):
         """Return target card from your graveyard to your hand."""
+        card = self.g.hand('regrowth')
+        t1 = self.g.graveyard('grizzly-bears')
+        t2 = self.g.graveyard('sol-ring')
+        self.g.graveyard('ornithopter', owner=1)
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([t1, t2], targets)
+
+        self.g.cast_and_accept(card, t2, eff_spec)
+        self.assertIn(t2, self.gs.hands[0])
 
     def test_reincarnation(self):
         """Choose target creature. When that creature dies EOT, reanimate a creature from that creature's graveyard"""
@@ -179,6 +377,17 @@ class TestCardsR(unittest.TestCase):
 
     def test_relic_barrier(self):
         """{T}: Tap target artifact."""
+        card = self.g.battlefield('relic-barrier')
+        target = self.g.battlefield('sol-ring', owner=1)
+        self.g.battlefield('grizzly-bears', owner=1)
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([card, target], targets)
+
+        self.g.activate_ability(card.activated_abilities[0], target)
+        self.assertTrue(target.is_tapped)
 
     def test_relic_bind(self):
         """Enchant artifact an opponent controls; Whenever host becomes tapped, choose one -
@@ -234,6 +443,31 @@ class TestCardsR(unittest.TestCase):
 
     def test_remove_soul(self):
         """Counter target creature spell."""
+        card = self.g.hand('remove-soul')
+        merfolk = self.g.hand('merfolk-assassin', owner=1)
+        ring = self.g.hand('sol-ring', owner=1)
+        self.g.mana_for(card)
+        self.g.mana_for(merfolk)
+        self.g.mana_for(ring)
+
+        # push merfolk & ring onto stack
+        CastWithNoSpellEffect(1, self.gs, merfolk).play()
+        CastWithNoSpellEffect(1, self.gs, ring).play()
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        target_cards = [spell.source for spell in eff_spec.target_spec.get_targets(self.gs, card, eff_spec)]
+        self.assertEqual([merfolk], target_cards)
+        target_spells = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+
+        # push counterspell (countering merfolk) onto the stack
+        card_pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[target_spells[0]])
+        card_pipe.advance()
+
+        # resolve the stack & validate merfolk was countered but sol-ring was not
+        self.g.resolve_stack()
+        self.assertIn(merfolk, self.g.gy[1])
+        self.assertIn(ring, self.gs.boards[1])
 
     def test_reset(self):
         """Cast this spell only during an opponent's turn after their upkeep step. Untap all lands you control."""
@@ -252,6 +486,18 @@ class TestCardsR(unittest.TestCase):
 
     def test_resurrection(self):
         """Return target creature card from your graveyard to the battlefield."""
+        card = self.g.hand('resurrection')
+        target = self.g.graveyard('grizzly-bears')
+        self.g.graveyard('ornithopter', owner=1)
+        self.g.graveyard('sol-ring')
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([target], targets)
+
+        self.g.cast_and_accept(card, target, eff_spec)
+        self.assertIn(target, self.gs.boards[0])
 
     def test_revelation(self):
         """Players play with their hands revealed"""
@@ -293,6 +539,16 @@ class TestCardsR(unittest.TestCase):
 
     def test_reverse_polarity(self):
         """You gain X life, where X is twice the damage dealt to you so far this turn by artifacts."""
+        card = self.g.hand('reverse-polarity')
+        a1 = self.g.battlefield('juggernaut', owner=1)
+        a2 = self.g.battlefield('sol-ring')
+
+        # juggernaut deals 2 random damage & sol-ring deals 3 random damage to P#0
+        self.gs.apply_damage(a1, 2, 0)
+        self.gs.apply_damage(a2, 3, 0)
+
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertEqual([25, 20], self.gs.life)  # 20 - 5 + 10 = 25
 
     def test_ring_of_immortals(self):
         """{3}, {T}: Counter target instant or Aura spell that targets a permanent you control."""
