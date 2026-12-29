@@ -552,15 +552,76 @@ class TestCardsR(unittest.TestCase):
 
     def test_ring_of_immortals(self):
         """{3}, {T}: Counter target instant or Aura spell that targets a permanent you control."""
+        card = self.g.battlefield('ring-of-immortals')
+        disenchant = self.g.hand('disenchant', owner=1)
+        aura = self.g.hand('animate-artifact', owner=1)
+        non = self.g.hand('fissure', owner=1)
+        opp_swamp = self.g.battlefield('swamp', owner=1)
+        self.g.mana('WWW')
+        self.g.mana_for(card)
+        self.g.mana_for(disenchant)
+        self.g.mana_for(aura)
+        self.g.mana_for(non)
+
+        # push disenchant, animate-artifact, fissure onto stack
+        disenchant_pipe = AbilityPipeline(1, self.gs, disenchant, disenchant.abilities[0], targets=[card])
+        disenchant_pipe.advance()
+        aura_pipe = AbilityPipeline(1, self.gs, aura, aura.abilities[0], targets=[card])
+        aura_pipe.advance()
+        fissure_pipe = AbilityPipeline(1, self.gs, non, non.abilities[0], targets=[opp_swamp])
+        fissure_pipe.advance()
+
+        # validate targeting; disenchant & animate-artifact are legal; fissure is not
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([disenchant, aura], [t.source for t in targets])
+
+        # push ring-of-immortal counter (countering disenchant) onto the stack
+        card_pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[targets[0]])
+        card_pipe.advance()
+
+        # resolve the stack & validate disenchant was countered but power-artifact & fissure got through
+        self.g.resolve_stack()
+        self.assertIn(card, self.gs.boards[0])
+        self.assertIs(aura.host, card)
+        self.assertIn(opp_swamp, self.g.gy[1])
 
     def test_righteousness(self):
         """Target blocking creature gets +7/+7 until end of turn."""
+        card = self.g.hand('righteousness')
+        attacker = self.g.battlefield('grizzly-bears')
+        blocker = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
+        com = self.gs.combat_mgr.create_combat(attacker)
+        com.add_blocker(blocker)
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([blocker], targets)
+
+        self.g.cast_and_accept(card, blocker, eff_spec)
+        self.assertEqual((8, 8), (blocker.power, blocker.toughness))
 
     def test_riptide(self):
         """Tap all blue creatures."""
+        card = self.g.hand('riptide')
+        merfolk = self.g.battlefield('merfolk-assassin')
+        opp_merfolk = self.g.battlefield('merfolk-assassin', owner=1)
+        city = self.g.battlefield('sunken-city')
+        bears = self.g.battlefield('grizzly-bears')
+
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertTrue(merfolk.is_tapped)
+        self.assertTrue(opp_merfolk.is_tapped)
+        self.assertFalse(city.is_tapped)
+        self.assertFalse(bears.is_tapped)
 
     def test_riven_turnbull(self):
         """{T}: Add {B}."""
+        card = self.g.battlefield('riven-turnbull')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['B'])
+        self.assertTrue(card.is_tapped)
 
     def test_rock_hydra(self):
         """XRR RH enters with X +1/+1 counters.
@@ -616,6 +677,17 @@ class TestCardsR(unittest.TestCase):
 
     def test_rod_of_ruin(self):
         """{3}, {T}: This artifact deals 1 damage to any target."""
+        card = self.g.battlefield('rod-of-ruin')
+        timmy = self.g.battlefield('prodigal-sorcerer', owner=1)
+        self.g.mana('WWW')
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([timmy, 0, 1], targets)
+
+        self.g.activate_ability(card.activated_abilities[0], timmy)
+        self.assertIn(timmy, self.g.gy[1])
 
     def test_rohgahh_of_kher_keep(self):
         """At your upkeep, you may pay {RRR} or: tap ROKK, all Kobolds of Kher Keep & opponent gains control of them.
@@ -635,6 +707,20 @@ class TestCardsR(unittest.TestCase):
 
     def test_royal_assassin(self):
         """{T}: Destroy target tapped creature."""
+        card = self.g.battlefield('royal-assassin')
+        lions = self.g.battlefield('savannah-lions')
+        bears = self.g.battlefield('grizzly-bears', owner=1)
+        self.g.battlefield('osai-vultures', owner=1)
+        lions.tap()
+        bears.tap()
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([lions, bears], targets)
+
+        self.g.cast_and_accept(card, bears, eff_spec)
+        self.assertIn(bears, self.g.gy[1])
 
     def test_rubinia_soulsinger(self):
         """You may choose not to untap Rubinia Soulsinger during your untap step.
@@ -660,6 +746,12 @@ class TestCardsR(unittest.TestCase):
 
     def test_rukh_egg(self):
         """When RE dies, create a 4/4 red Bird creature token with flying at the beginning of the next end step."""
+        card = self.g.battlefield('rukh-egg')
+        self.gs.pile_mgr.destroy(card)
+
+        self.assertEqual(0, len(self.gs.card_filter.in_play().creatures().result()))
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(1, len(self.gs.card_filter.by_slug('rukh').result()))
 
     def test_rust(self):
         """Counter target activated ability from an artifact source. (Mana abilities can't be targeted.)"""
