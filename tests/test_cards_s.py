@@ -369,9 +369,6 @@ class TestCardsS(unittest.TestCase):
     def test_shapeshifter(self):
         """As S ETB, choose a number 0-7. At your upkeep, you may choose a number between 0-7.
         S's power is equal to the last chosen number and its toughness is equal to 7 minus that number."""
-
-        # raise ValueError("Default PT is (0/0) and it dies upon ETB because of call to ZeroToughnessSBR")
-
         card = self.g.hand('shapeshifter')
         self.g.mana_for(card)
 
