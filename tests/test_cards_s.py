@@ -4,9 +4,10 @@ from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.cast import CastPermanentAction
 from models.actions.advance_phase import PassTheTurn
 from models.constants import KW, Zone
-from models.cost import SacCardCost
+from models.cost import SacCardCost, SacSelfCost, RemoveCounterCost
 from models.effects.resolvers_p_to_z import Sindbad
 from models.events_all import StateBasedEvent, EndStepEvent, BlockEvent
+from models.game_card.counter_tokens import CORPSE, PLUS_ONE
 from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
@@ -46,9 +47,27 @@ class TestCardsS(unittest.TestCase):
 
     def test_sage_of_lat_nam(self):
         """{T}, Sacrifice an artifact: Draw a card."""
+        self.g.clear_hands()
+        card = self.g.battlefield('sage-of-lat-nam')
+        sac = self.g.battlefield('sol-ring')
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                               selected_extra_costs=[SacCardCost(selected_card=sac)])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertEqual(1, len(self.gs.hands[0]))
+        self.assertIn(sac, self.g.gy[0])
+        self.assertTrue(card.is_tapped)
 
     def test_samite_healer(self):
         """{T}: Prevent the next 1 damage that would be dealt to any target this turn."""
+        card = self.g.battlefield('samite-healer')
+        self.g.activate_ability(card.activated_abilities[0], 0)
+
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1)
+        self.assertEqual([18, 20], self.gs.life)
 
     def test_sandals_of_abdallah(self):
         """{2}, {T}: Target creature gains islandwalk until EOT. When that creature dies this turn, destroy SOA."""
@@ -64,12 +83,54 @@ class TestCardsS(unittest.TestCase):
 
     def test_sandstorm(self):
         """Sandstorm deals 1 damage to each attacking creature."""
+        card = self.g.hand('sandstorm')
+        a1 = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
+        a2 = self.g.battlefield('savannah-lions', owner=1)
+        non = self.g.battlefield('tundra-wolves', owner=1)
+
+        self.g.next_turn(True)
+        self.gs.combat_mgr.create_combat(a1)
+        self.gs.combat_mgr.create_combat(a2)
+
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertIn(a1, self.g.gy[1])
+        self.assertIn(a2, self.g.gy[1])
+        self.assertNotIn(non, self.g.gy[1])
 
     def test_savaen_elves(self):
         """{GG}, {T}: Destroy target Aura attached to a land."""
+        card = self.g.battlefield('savaen-elves')
+        self.g.mana('GG')
+
+        aura = self.g.battlefield('blight')
+        swamp = self.g.battlefield('swamp')
+        self.g.attach(aura, swamp)
+
+        aura2 = self.g.battlefield('holy-strength')
+        creature = self.g.battlefield('grizzly-bears')
+        self.g.attach(aura2, creature)
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([aura], targets)
+
+        self.g.activate_ability(card.activated_abilities[0], aura)
+        self.assertIn(aura, self.g.gy[0])
+        self.assertFalse(aura.host is swamp)
+        self.assertFalse(aura in swamp.auras)
 
     def test_savannah(self):
         """u003ciu003e({T}: Add {G} or {W}.)u003c/iu003e"""
+        card = self.g.battlefield('savannah')
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['G'])
+        self.assertEqual(0, self.gs.mana_pools[0].available_mana['W'])
+
+        self.g.next_turn()
+        self.g.activate_ability(card.activated_abilities[1])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['W'])
 
     def test_scarecrow(self):
         """{6}, {T}: Prevent all damage that would be dealt to you this turn by creatures with flying"""
@@ -129,16 +190,75 @@ class TestCardsS(unittest.TestCase):
 
     def test_scavenger_folk(self):
         """{G}, {T}, Sacrifice this creature: Destroy target artifact."""
+        card = self.g.battlefield('scavenger-folk')
+        target = self.g.battlefield('sol-ring', owner=1)
+        other_artifact = self.g.battlefield('juggernaut')
+        self.g.battlefield('grizzly-bears')
+        self.g.mana('G')
+
+        # validate targeting
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([other_artifact, target], targets)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[target],
+                               selected_extra_costs=[SacSelfCost()])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertIn(target, self.g.gy[1])
+        self.assertIn(card, self.g.gy[0])
 
     def test_scavenging_ghoul(self):
         """At each end step, put a corpse counter on SG for each creature that died this turn.
         Remove a corpse counter from this creature: Regenerate this creature."""
+        card = self.g.battlefield('scavenging-ghoul')
+
+        c1 = self.g.battlefield('ironclaw-orcs')
+        c2 = self.g.battlefield('orc-general')
+        self.gs.pile_mgr.destroy(c1)
+        self.gs.pile_mgr.destroy(c2)
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(2, card.counters.get_count(CORPSE))
+
+        self.g.next_turn(True)
+        c3 = self.g.battlefield('kobold-taskmaster', owner=1)
+        self.gs.pile_mgr.destroy(c3)
+        self.gs.phase_mgr.set_phase(Phase.END_STEP)
+        self.assertEqual(3, card.counters.get_count(CORPSE))
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                               selected_extra_costs=[RemoveCounterCost(CORPSE)])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.gs.pile_mgr.destroy(card)
+        self.assertIn(card, self.gs.boards[0])
 
     def test_scrubland(self):
         """u003ciu003e({T}: Add {W} or {B}.)u003c/iu003e"""
+        card = self.g.battlefield('scrubland')
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['W'])
+        self.assertEqual(0, self.gs.mana_pools[0].available_mana['B'])
+
+        self.g.next_turn()
+        self.g.activate_ability(card.activated_abilities[1])
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['B'])
 
     def test_sea_kings_blessing(self):
         """One or more target creatures become blue until end of turn."""
+        card = self.g.hand('sea-kings-blessing')
+        t1 = self.g.battlefield('grizzly-bears')
+        t2 = self.g.battlefield('argothian-pixies', owner=1)
+
+        self.g.cast_and_accept(card, [t1, t2], card.abilities[0])
+        self.assertEqual(['U'], t1.colors)
+        self.assertEqual(['U'], t2.colors)
+
+        self.g.next_turn()
+        self.assertEqual(['G'], t1.colors)
+        self.assertEqual(['G'], t2.colors)
 
     def test_season_of_the_witch(self):
         """At your upkeep, sac SOTW unless you pay 2 life. At end step,
@@ -164,6 +284,15 @@ class TestCardsS(unittest.TestCase):
 
     def test_sedge_troll(self):
         """This creature gets +1/+1 as long as you control a Swamp. {B}: Regenerate this creature."""
+        card = self.g.battlefield('sedge-troll')
+        self.g.battlefield('swamp')
+
+        self.assertEqual((card.props.power + 1, card.props.toughness + 1), (card.power, card.toughness))
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.gs.pile_mgr.destroy(card)
+        self.assertIn(card, self.gs.boards[0])
+        self.assertTrue(card.is_tapped)
 
     def test_seeker(self):
         """Host can't be blocked except by artifact creatures and/or white creatures"""
@@ -177,9 +306,28 @@ class TestCardsS(unittest.TestCase):
 
     def test_sengir_vampire(self):
         """Whenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature."""
+        card = self.g.battlefield('sengir-vampire')  # 4/4
+        blocker = self.g.battlefield('wall-of-air', owner=1)  # 1/5
+        self.g.combat(card, blocker)
+
+        bolt = self.g.hand('lightning-bolt')
+        self.g.cast_and_accept(bolt, blocker, bolt.abilities[0])
+
+        self.assertIn(blocker, self.g.gy[1])
+        self.assertEqual(1, card.counters.get_count(PLUS_ONE))
 
     def test_sentinel(self):
         """{0}: Change S's base T to 1 + power of target S's combatant. (This effect lasts indefinitely.)"""
+        card = self.g.battlefield('sentinel')
+        blocker = self.g.battlefield('wall-of-air', owner=1)  # 1/5
+
+        com = self.gs.combat_mgr.create_combat(card)
+        com.add_blocker(blocker)
+        self.g.activate_ability(card.activated_abilities[0], blocker)
+        self.assertEqual(2, card.toughness)
+
+        self.g.next_turn()
+        self.assertEqual(2, card.toughness)
 
     def test_serendib_djinn(self):
         """At your upkeep, sac a land. If you sac an Island, SD deals 3 damage to you.
@@ -195,6 +343,14 @@ class TestCardsS(unittest.TestCase):
 
     def test_serendib_efreet(self):
         """Flying At the beginning of your upkeep, this creature deals 1 damage to you."""
+        card = self.g.battlefield('serendib-efreet')
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([19, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([19, 20], self.gs.life)
 
     def test_serpent_generator(self):
         """{4}, {T}: Create a 1/1 colorless Snake artifact creature token w
@@ -214,14 +370,70 @@ class TestCardsS(unittest.TestCase):
         """As S ETB, choose a number 0-7. At your upkeep, you may choose a number between 0-7.
         S's power is equal to the last chosen number and its toughness is equal to 7 minus that number."""
 
+        # raise ValueError("Default PT is (0/0) and it dies upon ETB because of call to ZeroToughnessSBR")
+
+        card = self.g.hand('shapeshifter')
+        self.g.mana_for(card)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        power_to_1 = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(power_to_1)
+        self.assertEqual((1, 6), (card.power, card.toughness))
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertIsNone(self.gs.pending_choice)
+        self.assertEqual((1, 6), (card.power, card.toughness))
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        power_to_5 = self.gs.pending_choice.get_actions()[5]
+        self.gs.choice_mgr.choose(power_to_5)
+        self.assertEqual((5, 2), (card.power, card.toughness))
+        self.assertIsNone(self.gs.pending_choice)
+
     def test_shatter(self):
         """Destroy target artifact."""
+        card = self.g.hand('shatter')
+        target = self.g.battlefield('sol-ring', owner=1)
+        legal = self.g.battlefield('juggernaut')
+        self.g.battlefield('grizzly-bears')
+
+        # validate targeting
+        eff_spec = card.abilities[0]
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([legal, target], targets)
+
+        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.assertIn(target, self.g.gy[1])
 
     def test_shatterstorm(self):
         """Destroy all artifacts. They can't be regenerated."""
+        card = self.g.hand('shatterstorm')
+        a1 = self.g.battlefield('sol-ring', owner=1)
+        a2 = self.g.battlefield('juggernaut')
+        non = self.g.battlefield('grizzly-bears', owner=1)
+
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertIn(a1, self.g.gy[1])
+        self.assertIn(a2, self.g.gy[0])
+        self.assertIn(non, self.gs.boards[1])
 
     def test_shield_wall(self):
         """Creatures you control get +0/+2 until end of turn."""
+        card = self.g.hand('shield-wall')
+        your_creature = self.g.battlefield('grizzly-bears')
+        opp_creature = self.g.battlefield('grizzly-bears', owner=1)
+
+        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.assertEqual((2, 4), (your_creature.power, your_creature.toughness))
+        self.assertEqual((2, 2), (opp_creature.power, opp_creature.toughness))
+
+        self.g.next_turn(True)
+        self.assertEqual((2, 2), (your_creature.power, your_creature.toughness))
 
     def test_shimian_night_stalker(self):
         """All damage that would be dealt to you this turn by target attacking creature is dealt to SNS instead"""
@@ -245,6 +457,14 @@ class TestCardsS(unittest.TestCase):
 
     def test_shivan_dragon(self):
         """Flying {R}: This creature gets +1/+0 until end of turn."""
+        card = self.g.battlefield('shivan-dragon')  # 5/5
+        self.g.mana('RR')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertEqual((7, 5), (card.power, card.toughness))
+
+        self.g.next_turn()
+        self.assertEqual((5, 5), (card.power, card.toughness))
 
     def test_silhouette(self):
         """Choose target creature. If a spell or ability that targets that creature would cause a source
