@@ -195,6 +195,20 @@ class TestGame:
             spell = next(_ for _ in card.spells)
         spell.effect.resolve(self.gs, card, target)
 
+    def validate_targeting(self, card: GameCard, expected: list[GameCard | int],
+                           is_aa: bool = False, ability_idx: int = 0):
+        """Replaces repetitive code like this:
+        eff_spec = card.activated_abilities[0].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        self.assertEqual([host], targets);
+        Converts the actual & expected lists to sets so ordering is not important
+        """
+        eff_spec = card.abilities[ability_idx] if not is_aa else card.activated_abilities[ability_idx].eff_spec
+        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
+        target_ids = {t.id_ if isinstance(t, GameCard) else t for t in targets}
+        expected_ids = {t.id_ if isinstance(t, GameCard) else t for t in expected}
+        assert target_ids == expected_ids
+
     @property
     def gy(self) -> list[list[GameCard | None]]:
         return self.gs.pile_mgr.graveyards
