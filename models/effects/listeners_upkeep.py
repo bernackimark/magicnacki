@@ -547,9 +547,9 @@ class RasputinDreamweaverUpkeep(Listener):
     listens_to = UpkeepEvent
 
     def on_event(self, gs: GameState, source: GameCard, event: UpkeepEvent) -> None:
-        if source.extras.get('started_this_turn_untapped') is None:
+        if source.extras.get('started_turn_untapped') is None:
             return
-        if source.extras['started_this_turn_untapped'] and source.counters.get_count(DREAM) < 7:
+        if source.extras['started_turn_untapped'] and source.counters.get_count(DREAM) < 7:
             source.counters.add_counter(DREAM)
 
 
