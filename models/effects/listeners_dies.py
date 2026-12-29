@@ -163,10 +163,10 @@ class SengirVampire(Listener):
 
     def on_event(self, gs: GameState, source: GameCard, event: DiesEvent):
         for e in gs.event_mgr.get_events(gs.turn_mgr.turn_number, DamageResolvedEvent):
-            if e.source is not source or e.target is not event.card:
-                continue
-            source.counters.add_counter(PLUS_ONE)
-            return
+            if e.source is source and e.target is event.card:
+                print('inside SengirVampire.on_event(); This is being called twice')
+                source.counters.add_counter(PLUS_ONE)
+                return
 
 class TakklemaggotHostDies(LichDies):
     """... When host dies, that creature's controller chooses a creature T could enchant.
