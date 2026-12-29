@@ -203,7 +203,7 @@ MAP: dict[str, list[EffSpec]] = {
     'sinkhole': [Spell(Destroy(), CF.lands())],
     'sirens-call': [Spell(SirensCall(), allowed_p_turn_func=CF.opp(),
                           allowed_phases=[p for p in Phase if p < Phase.DECLARE_ATTACKERS])],
-    'sisters-of-the-flame': [Activated('T', AddMana('R'), CF.owner(), is_mana_ability=True)],
+    'sisters-of-the-flame': [Activated('T', AddMana('R'), is_mana_ability=True)],
     'skull-of-orm': [Activated('5T', Bounce(), CF.enchants_in_your_graveyard())],
     'smoke': [Triggered(Smoke())],
     'snake': [GenTrig(On(DamageResolvedEvent).where(EC().source_damaged_opp()).then(AddPoisonCounter()))],  # token
