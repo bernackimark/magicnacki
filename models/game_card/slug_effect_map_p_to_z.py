@@ -23,7 +23,7 @@ from ..effects.resolvers_p_to_z import ReversePolarity, Simulacrum, Telekinesis,
     WandOfIth, WindsOfChange, WinterBlast, WoodElemental, PriestOfYawgmoth, Twiddle, Sindbad, SirensCall, \
     VenarianGold, TriassicEggB, Stangg, WarBarge, PowerSink, UrzasAvenger, TransmuteArtifact, SwordOfTheAges, \
     TawnossCoffin, Reverberation, Recall, RelicBind, RemoveEnchantments, VolcanicEruption, SorrowsPath, \
-    QuarumTrenchGnomes, ReflectingMirror, PetraSphinx
+    QuarumTrenchGnomes, ReflectingMirror, PetraSphinx, Sentinel
 from models.effects.resolvers_generic import AddCounter, DealDamage, Destroy, DestroyAll, AddPoisonCounter, \
     AddCounterPerCreatureDeath, Regenerate, DrawCards, SetColor, KWAModEffect, AddMana, Bounce, Reanimate, Steal, \
     GraveyardToExileInItsEntirety, Pump, CreateTokenCreature, TapCard, TapCards, \
@@ -45,10 +45,10 @@ from ..effects.listeners_dies import PersonalIncarnationDies, SengirVampire, Pup
     SandalsOfAbdallahIfCreatureDies, Reincarnation, TakklemaggotHostDies, RukhEgg
 from ..effects.listeners_damage import RockHydraAutoDamagePrevent, SpiritLink, ReverseDamage
 from ..effects.listeners_cost import PlanarGate, PowerArtifact, StoneCalendar
-from ..effects.listeners_combat import Sentinel, YdwenEfreet, TheWretched, SpittingSlugA, SpittingSlugB
+from ..effects.listeners_combat import YdwenEfreet, TheWretched, SpittingSlugA, SpittingSlugB
 from ..effects.listeners_generic import UntapRemovesPumpFromAnotherCard, PreventAllDamageToEOT, \
     OptionalUntap, RedirectNextDamageToTarget, PayManaToUntapUpkeep, \
-    PreventNextDamageTo, PreventNextDamageBy, RedirectNextDamageFromCardToOwnerEOT, TakeAnotherTurn, \
+    PreventNextDamageTo, RedirectNextDamageFromCardToOwnerEOT, TakeAnotherTurn, \
     CounterEnchantments, DestroyAtEndStep
 from models.effects.listeners_permission import CantBeTargetedByAuras, WalkRuleRemoved, Smoke, \
     DoesntUntapAtUntap, SkipUntapPhase, UnblockableCondition, UnblockableEOT, CantCastAppliesTo, \
@@ -162,7 +162,7 @@ MAP: dict[str, list[EffSpec]] = {
     'sacrifice': [Spell(SacrificeOnCast(), extra_costs=[SacCardCost(CF.your_creatures())])],
     'safe-haven': [Activated('2T', SafeHaven(), CF.your_creatures()), Triggered(SafeHavenUpkeep())],
     'sage-of-lat-nam': [Activated('T', DrawCards(), CF.owner(), extra_costs=[SacCardCost(CF.your_artifacts())])],
-    'samite-healer': [Activated('T', PreventNextDamageBy(preventable_amt=1), CF.cards())],
+    'samite-healer': [Activated('T', PreventNextDamageTo(preventable_amt=1), CF.all_creatures_and_players())],
     'sandals-of-abdallah': [Activated('2', Do(KWAModEffect('add', 'Islandwalk', True),
                                               Register(SandalsOfAbdallahIfCreatureDies, target_attr='target_creature')),
                                       CF.creatures())],
@@ -179,14 +179,14 @@ MAP: dict[str, list[EffSpec]] = {
     'scavenging-ghoul': [GenTrig(On(EndStepEvent).where(EC().any_creature_died_this_turn()).
                          then(AddCounterPerCreatureDeath(CORPSE))),
                          Activated('', Regenerate(CF.self()), extra_costs=[RemoveCounterCost(CORPSE)])],
-    'scrubland': dual_land_specs('BW'),
+    'scrubland': dual_land_specs('WB'),
     'sea-kings-blessing': [Spell(SetColor('U', 'EOT'), TargetSpec(CF.creatures(), 1, None))],
     'season-of-the-witch': [Triggered(SeasonOfTheWitchUpkeep()), Triggered(SeasonOfTheWitchEndStep())],
-    'sedge-troll': [Static(PumpApplies(CF.self(), (1, 2), cond=C_FUNCS['you_have_a_swamp'])),
+    'sedge-troll': [Static(PumpApplies(CF.self(), (1, 1), cond=C_FUNCS['you_have_a_swamp'])),
                     Activated('B', Regenerate(CF.self()))],
     'seeker': [Static(UnblockableCondition(CF.host(), CF.non_artifact_non_white_creatures()))],
     'sengir-vampire': [Triggered(SengirVampire())],
-    'sentinel': [Activated('', Sentinel())],
+    'sentinel': [Activated('', Sentinel(), CF.combating_against())],
     'serendib-djinn': [Triggered(SerendibDjinn()), Static(GlobalSac(CF.self(), C_FUNCS['you_have_no_lands']))],
     'serendib-efreet': [GenTrig(On(UpkeepEvent).where(EC().is_your_turn()).then(DealDamage(1)).t(ET.s_owner()))],
     'serpent-generator': [Activated('4T', CreateTokenCreature('snake'))],
