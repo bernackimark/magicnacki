@@ -5,9 +5,10 @@ from typing import TYPE_CHECKING, Any
 
 from models.choice_actions_all import ChoiceAction
 from models.choice_options import CO, pay_mana_to_draw_cards, pay_mana_to_bounce, pay_mana_to_gain_life
+from models.effects.resolvers_generic import CreateTokenCreature
 from models.game_card.counter_tokens import PLUS_ONE, MINUS_ZERO_ONE
 from models.effects.base import Listener, GenTrig
-from models.events_all import DiesEvent, DamageResolvedEvent, Event, UpkeepEvent
+from models.events_all import DiesEvent, DamageResolvedEvent, Event, UpkeepEvent, EndStepEvent
 from models.game_card.modifiers import BasePTMod, SubTypeMod
 from models.utils import flip
 
@@ -132,6 +133,15 @@ class Reincarnation(Listener):
             return
         options = [CO(f'Reanimate {card}', lambda c=card: gs.pile_mgr.reanimate(c)) for card in creatures_in_that_gy]
         gs.choice_mgr.queue(ChoiceAction(options))
+
+class RukhEgg(Listener):
+    """When RE dies, create a 4/4 red Bird creature token with flying at the beginning of the next end step."""
+    listens_to = DiesEvent
+
+    def on_event(self, gs: GameState, source: GameCard, event: DiesEvent) -> None:
+        from models.game_card.effect_spec_templates import On
+        listener = GenTrig(On(EndStepEvent).then(CreateTokenCreature('rukh')))
+        gs.event_mgr.register(listener.effect, source)
 
 class SandalsOfAbdallahIfCreatureDies(Listener):
     """When that creature [that Sandals gave Islandwalk to] dies this turn, destroy this artifact"""
