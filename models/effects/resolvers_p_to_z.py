@@ -14,7 +14,7 @@ from models.effects.base import Resolver, RTarget, ResContext
 from models.effects.listeners_generic import PreventAllDamageByEOT, DestroyAtEndStep, PreventNextDamageBy, \
     BounceAtEndStep, PreventNextDamageTo, DestroyAtEndStepIfItDidntAttack, LTBTandem, \
     RedirectNextDamageToDamageSourceOwnerEOT
-from models.effects.resolvers_generic import Reveal, CreateTokenCreature
+from models.effects.resolvers_generic import Reveal, CreateTokenCreature, BasePT
 from models.events_all import DamageResolvedEvent
 from models.game_card.modifiers import KWAMod, PTMod, SubTypeMod, ManaProdMod
 from models.presentation_request import PresentationReqType
@@ -333,18 +333,18 @@ class Sentinel(Resolver):
         source.modifiers.append(PTMod(s=source, p_adj=0, t_adj=new_t - source.toughness))
 
 class ShapeshifterCast(Resolver):
-    """At cast & at your upkeep, choose a number 0-7 (n). Shapeshifter's power = n, toughness = 7 - n"""
+    """At cast & at your upkeep, choose a number 0-7 (n). Shapeshifter's power = n, toughness = 7 - n;
+    temporarily assigns a toughness of 1 while user decides its PT to avoid ZeroToughness check"""
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
+        BasePT(None, 1, True).resolve(gs, source, source)
         options = [CO(f"Set {source}'s power to {n} & toughness to {7 - n}",
-                      lambda: self.variable_pt_mod(source, n)) for n in range(8)]
-        # options = [VariablePTMod(source.owner_id, gs, source, source, i, 7 - i) for i in range(8)]
+                      lambda num=n: self.variable_pt_mod(gs, source, num)) for n in range(8)]
         gs.choice_mgr.queue(ChoiceAction(options))
 
     @staticmethod
-    def variable_pt_mod(s: GameCard, n: int):
-        p_adj = n - s.power
-        t_adj = 7 - n - s.toughness
-        s.modifiers.append(PTMod(s=s, p_adj=p_adj, t_adj=t_adj))
+    def variable_pt_mod(gs: GameState, s: GameCard, n: int):
+        BasePT(0, 0, True).resolve(gs, s, s)
+        s.modifiers.append(PTMod(s=s, p_adj=n, t_adj=7-n))
 
 class Simulacrum(Resolver):
     """You gain life equal to the damage already dealt to you this turn. If you control a creature,
