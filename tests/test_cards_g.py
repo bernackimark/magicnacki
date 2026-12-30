@@ -172,7 +172,7 @@ class TestCardsG(unittest.TestCase):
         self.g.cast_and_accept(aura, opp_card, aura.abilities[0], owner=1, add_lots_of_mana=False)
         self.g.battlefield('sol-ring', owner=1)
 
-        self.g.activate_ability(aa)
+        self.g.activate_ability(aa, add_mana=False)
         select_ornithopter = self.gs.pending_choice.get_actions()[-1]
         self.gs.choice_mgr.choose(select_ornithopter)
 
@@ -213,7 +213,7 @@ class TestCardsG(unittest.TestCase):
         card = self.g.battlefield('ghost-ship')
         self.g.mana('UUU')
 
-        self.g.activate_ability(card.activated_abilities[0])
+        self.g.activate_ability(card.activated_abilities[0], add_mana=False)
         self.assertEqual(0, self.gs.mana_pools[0].available_mana['U'])
 
         self.gs.pile_mgr.destroy(card)

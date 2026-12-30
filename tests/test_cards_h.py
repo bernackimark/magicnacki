@@ -113,7 +113,7 @@ class TestCardsH(unittest.TestCase):
         t1 = self.g.battlefield('grizzly-bears')
         t2 = self.g.battlefield('shivan-dragon', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card)
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
         pipe.advance()
         add_bears = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(add_bears)
@@ -128,7 +128,7 @@ class TestCardsH(unittest.TestCase):
         aa = regen_creature.activated_abilities[0]
         self.g.mana('B', owner=1)
 
-        pipeline = AbilityPipeline(0, self.gs, card)
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
         pipeline.advance()
 
         regen_pipeline = AbilityPipeline(1, self.gs, regen_creature, aa.eff_spec, targets=[regen_creature])

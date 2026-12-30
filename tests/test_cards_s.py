@@ -22,7 +22,7 @@ class TestCardsS(unittest.TestCase):
         mv_5_card = self.g.battlefield('serra-angel')
         card = self.g.hand('sacrifice')
         self.g.mana('B')
-        pipeline = AbilityPipeline(0, self.gs, card)
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
         sac = SacCardCost(selected_card=mv_5_card)
         pipeline.cost_results = [sac.pay(self.gs, card)]
         pipeline.finish()

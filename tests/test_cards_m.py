@@ -93,7 +93,7 @@ class TestCardsM(unittest.TestCase):
         holy_day = self.g.hand('holy-day')
         self.g.mana('W')
 
-        self.g.cast_and_accept(holy_day, None, holy_day.abilities[0])
+        self.g.cast_and_accept(holy_day, None, holy_day.abilities[0], add_lots_of_mana=False)
         self.assertEqual(1, self.gs.mana_pools[0].available_mana['W'])
 
         # a land tapped but not for mana

@@ -29,10 +29,10 @@ class TestCardsI(unittest.TestCase):
         creature = self.g.battlefield('grizzly-bears', owner=1)
         land = self.g.battlefield('island', owner=1)
         self.g.battlefield('bad-moon')
+
+        self.g.validate_targeting(card, [artifact, creature, land, card], True)
+
         self.g.mana('W')
-
-        self.g.validate_targeting(card, [artifact, creature, land], True)
-
         self.g.activate_ability(card.activated_abilities[0], creature)
         self.assertTrue(creature.is_tapped)
         self.assertFalse(land.is_tapped)
@@ -42,9 +42,9 @@ class TestCardsI(unittest.TestCase):
         card = self.g.hand('ice-storm')
         your_land = self.g.battlefield('island')
         opp_land = self.g.battlefield('plains', owner=1)
-        non = self.g.battlefield('grizzly-bears', owner=1)
+        self.g.battlefield('grizzly-bears', owner=1)
 
-        self.g.validate_targeting(card, [your_land, opp_land], True)
+        self.g.validate_targeting(card, [your_land, opp_land])
 
         self.g.cast_and_accept(card, opp_land)
         self.assertIn(opp_land, self.g.gy[1])
@@ -238,7 +238,7 @@ class TestCardsI(unittest.TestCase):
         bolt2 = self.g.hand('lightning-bolt', owner=1)
         self.g.mana_for(bolt2)
 
-        self.g.cast_and_accept(bolt, 1, bolt.abilities[0])
+        self.g.cast_and_accept(bolt, 1, bolt.abilities[0], add_lots_of_mana=False)
 
         pay_1 = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(pay_1)
