@@ -278,9 +278,7 @@ class TestCardsH(unittest.TestCase):
         target = self.g.battlefield('grizzly-bears')
         self.g.mana('BBB')
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2, targets=[target])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, target, x_value=2)
         self.assertEqual((4, 2), (target.power, target.toughness))
 
     def test_howling_mine(self):
@@ -329,9 +327,7 @@ class TestCardsH(unittest.TestCase):
         card = self.g.card('hurricane')
         self.g.mana('GGG')
         flier = self.g.battlefield('ornithopter')  # 0/2
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, x_value=2)
         self.assertIn(flier, self.g.gy[0])
         self.assertEqual(18, self.gs.life[1])
 

@@ -657,9 +657,7 @@ class TestCardsG(unittest.TestCase):
         self.assertEqual(2, card.counters.get_count(CHARGE))
 
         self.g.next_turn()
-        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[1].eff_spec, x_value=2)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[1], x_value=2)
         self.assertEqual(0, card.counters.get_count(CHARGE))
         self.assertEqual(3, self.gs.mana_pools[0].available_mana['G'])
 
@@ -681,9 +679,7 @@ class TestCardsG(unittest.TestCase):
         bolt2 = self.g.hand('lightning-bolt', owner=1)
         self.g.mana_for(bolt2)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[0], x_value=1)
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, 0, x_value=1)
 
         self.g.cast_and_accept(bolt, 1, bolt.abilities[0], 1)
         self.assertEqual(18, self.gs.life[0])

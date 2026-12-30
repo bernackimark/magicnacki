@@ -380,9 +380,7 @@ class TestCardsM(unittest.TestCase):
         self.g.mana('BBB')
         hand_len = len(self.gs.hands[1])
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[1], x_value=2)
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, 1, x_value=2)
 
         self.assertEqual(hand_len - 2, len(self.gs.hands[1]))
         self.assertEqual(2, len(self.g.gy[1]))

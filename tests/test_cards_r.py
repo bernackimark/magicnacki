@@ -189,8 +189,7 @@ class TestCardsR(unittest.TestCase):
         gy2 = self.g.graveyard('shivan-dragon')
         self.g.mana('UUUUUUUUU')
 
-        card_pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2)
-        card_pipeline.resolve_ability()
+        self.g.cast_and_accept(card, x_value=2)
         discard_h1 = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(discard_h1)
         discard_h2 = self.gs.pending_choice.get_actions()[0]
@@ -269,9 +268,7 @@ class TestCardsR(unittest.TestCase):
         self.assertEqual(2, card.counters.get_count(CHARGE))
 
         self.g.next_turn()
-        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[1].eff_spec, x_value=2)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[1], x_value=2)
         self.assertEqual(0, card.counters.get_count(CHARGE))
         self.assertEqual(3, self.gs.mana_pools[0].available_mana['R'])
 

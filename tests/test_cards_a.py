@@ -160,15 +160,12 @@ class TestCardsA(unittest.TestCase):
         """The next time you would draw a card this turn, instead look at the top X (X > 0) cards of your library,
         put all but one of them on the bottom of your library in a random order, then draw a card."""
         card = self.g.battlefield('aladdins-lamp')
-        aa = card.activated_abilities[0]
         self.g.mana('UUU')
         c3 = self.g.library('savannah-lions')
         c2 = self.g.library('grizzly-bears')
         c1 = self.g.library('shivan-dragon')
 
-        pipeline = AbilityPipeline(0, self.gs, card, aa.eff_spec, x_value=3)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[0], x_value=3, add_mana=False)
 
         self.gs.phase_mgr.set_phase(Phase.DRAW)
         dragon_atop_lib = self.gs.pending_choice.get_actions()[0]

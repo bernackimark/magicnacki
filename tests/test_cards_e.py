@@ -44,9 +44,7 @@ class TestCardsE(unittest.TestCase):
         flier = self.g.battlefield('ornithopter', owner=1)  # 0/2
         non_flier = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2)
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, x_value=2)
 
         self.assertIn(flier, self.gs.boards[1])
         self.assertIn(non_flier, self.g.gy[1])

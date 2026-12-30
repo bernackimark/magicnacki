@@ -114,9 +114,9 @@ class TestGame:
         host.auras.append(aura)
 
     def activate_ability(self, aa: ActivatedAbility, target: GameCard | list[GameCard] | int | None = None,
-                         owner: int = 0, add_mana: bool = True):
+                         owner: int = 0, x_value: int = None, add_mana: bool = True):
 
-        if add_mana:
+        if add_mana and not x_value:
             cost = aa.eff_spec.cost.replace('T', '')
             self.mana_for(aa.source, cost)
 
@@ -128,6 +128,9 @@ class TestGame:
 
         for extra_cost in aa.eff_spec.extra_costs:
             pipeline.selected_extra_costs.append(extra_cost)
+
+        if x_value:
+            pipeline.x_value = x_value
 
         pipeline.advance()
         pipeline.resolve_ability()

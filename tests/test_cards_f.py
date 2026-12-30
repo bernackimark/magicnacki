@@ -256,9 +256,7 @@ class TestCardsF(unittest.TestCase):
         self.g.mana('RRR')
         bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2, targets=[bears])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, bears, x_value=2)
         self.assertIn(bears, self.g.gy[1])
 
     def test_fireball_multi_target(self):
@@ -269,9 +267,7 @@ class TestCardsF(unittest.TestCase):
         bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
         lions = self.g.battlefield('savannah-lions', owner=1)  # 2/1
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=4, targets=[bears, lions])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, [bears, lions], x_value=4)
         self.assertIn(lions, self.g.gy[1])
         self.assertIn(bears, self.g.gy[1])
         self.assertEqual(0, len(self.gs.card_filter.on_player_board(0).untapped().mountains().result()))
@@ -285,9 +281,7 @@ class TestCardsF(unittest.TestCase):
         bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
         lions = self.g.battlefield('savannah-lions', owner=1)  # 2/1
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=4, targets=[bears, lions])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, [bears, lions], x_value=4)
         self.assertNotIn(lions, self.g.gy[1])
         self.assertNotIn(bears, self.g.gy[1])
         self.assertEqual(0, len(self.gs.card_filter.on_player_board(0).untapped().mountains().result()))
@@ -604,9 +598,7 @@ class TestCardsF(unittest.TestCase):
         c2 = self.g.graveyard('tundra-wolves')
         self.g.mana('BBBB')
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, x_value=2)
 
         reanimate_c1 = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(reanimate_c1)
@@ -628,9 +620,7 @@ class TestCardsF(unittest.TestCase):
         card = self.g.hand('frankensteins-monster')  # 0/1
         self.g.mana('BB')
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=0)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, x_value=0)
         self.assertEqual((0, 1), (card.power, card.toughness))
         self.assertIn(card, self.gs.boards[0])
 

@@ -92,9 +92,7 @@ class TestCardsN(unittest.TestCase):
         aa = card.activated_abilities[0]
         self.g.mana('BBB')
 
-        pipeline = AbilityPipeline(0, self.gs, card, aa.eff_spec, x_value=3)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(aa, x_value=3)
 
         name_swamp = next(a for a in self.gs.pending_choice.get_actions() if a.description == 'Name Swamp')
         self.gs.choice_mgr.choose(name_swamp)

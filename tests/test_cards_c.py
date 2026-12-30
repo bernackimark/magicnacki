@@ -35,10 +35,7 @@ class TestCardsC(unittest.TestCase):
 
         self.g.battlefield('mountain')
         plains = self.g.battlefield('plains')
-        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, x_value=2,
-                                   targets=[swamp, forest])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[0], [swamp, forest], x_value=2)
         self.assertFalse(swamp.is_tapped)
         self.assertTrue(plains.is_tapped)
 

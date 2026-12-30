@@ -131,9 +131,7 @@ class TestCardsV(unittest.TestCase):
         m2 = self.g.battlefield('mountain', owner=1)
         Regenerate().resolve(self.gs, m2, m2)
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2, targets=[m1, m2])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, [m1, m2], x_value=2)
 
         self.assertEqual([19, 19], self.gs.life)
         self.assertIn(m1, self.g.gy[1])

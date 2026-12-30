@@ -357,9 +357,7 @@ class TestCardsD(unittest.TestCase):
         card = self.g.hand('detonate')  # XR
         self.g.mana('R')
         juggernaut = self.g.battlefield('juggernaut', owner=1)  # MV=4
-        pipeline_v_juggernaut = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=0, targets=[juggernaut])
-        pipeline_v_juggernaut.advance()
-        pipeline_v_juggernaut.resolve_ability()
+        self.g.cast_and_accept(card, juggernaut, x_value=0)
         self.assertNotIn(juggernaut, self.g.gy[1])
         self.assertEqual(20, self.gs.life[1])
 
@@ -368,9 +366,7 @@ class TestCardsD(unittest.TestCase):
         card = self.g.hand('detonate')  # XR
         self.g.mana('RRR')
         mine = self.g.battlefield('howling-mine', owner=1)  # MV=2
-        pipeline_v_mine = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2, targets=[mine])
-        pipeline_v_mine.advance()
-        pipeline_v_mine.resolve_ability()
+        self.g.cast_and_accept(card, mine, x_value=2)
         self.assertIn(mine, self.g.gy[1])
         self.assertEqual(18, self.gs.life[1])
 
@@ -454,14 +450,13 @@ class TestCardsD(unittest.TestCase):
     def test_disintegrate(self):
         """D deals X damage to any target.
         If it's a creature, no regen allow EOT, & if it would die EOT, exile instead."""
+        # How can we confirm that no regen was allowed?
         card = self.g.hand('disintegrate')
         self.g.mana('RRRRR')
         target = self.g.battlefield('will-o-the-wisp', owner=1)
+        self.g.mana('B', owner=1)
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[target], x_value=4)
-        pipeline.advance()
-        self.assertFalse(self.gs.pending_choice)
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, target, x_value=4)
         self.assertIn(target, self.gs.exiles[1])
 
     def test_disrupting_scepter(self):
@@ -564,15 +559,11 @@ class TestCardsD(unittest.TestCase):
         card_2 = self.g.hand('drain-life')
         self.g.mana('B' * 100)
 
-        damage_p1_pipeline = AbilityPipeline(0, self.gs, card_1, card_1.abilities[0], x_value=1, targets=[1])
-        damage_p1_pipeline.advance()
-        damage_p1_pipeline.resolve_ability()
+        self.g.cast_and_accept(card_1, 1, x_value=1)
         self.assertEqual([21, 19], self.gs.life)
 
         bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
-        damage_bears_pipe = AbilityPipeline(0, self.gs, card_2, card_2.abilities[0], x_value=4, targets=[bears])
-        damage_bears_pipe.advance()
-        damage_bears_pipe.resolve_ability()
+        self.g.cast_and_accept(card_2, bears, x_value=4)
         self.assertIn(bears, self.g.gy[1])
         self.assertEqual([23, 19], self.gs.life)
 

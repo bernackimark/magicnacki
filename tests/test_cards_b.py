@@ -138,10 +138,7 @@ class TestCardsB(unittest.TestCase):
         """{X}, {T}: B deals X//2 to any target & roundup(X/2) to you."""
         card = self.g.battlefield('banshee')
         self.g.mana('BBBBB')
-
-        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, x_value=5, targets=[1])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[0], 1, x_value=5)
 
         self.assertEqual([17, 18], self.gs.life)
 
@@ -246,9 +243,7 @@ class TestCardsB(unittest.TestCase):
         self.assertEqual(2, card.counters.get_count(CHARGE))
 
         self.g.next_turn()
-        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[1].eff_spec, x_value=2)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[1], x_value=2)
         self.assertEqual(0, card.counters.get_count(CHARGE))
         self.assertEqual(3, self.gs.mana_pools[0].available_mana['B'])
 
@@ -375,9 +370,7 @@ class TestCardsB(unittest.TestCase):
         self.assertEqual(2, card.counters.get_count(CHARGE))
 
         self.g.next_turn()
-        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[1].eff_spec, x_value=2)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[1], x_value=2)
         self.assertEqual(0, card.counters.get_count(CHARGE))
         self.assertEqual(3, self.gs.mana_pools[0].available_mana['U'])
 
