@@ -135,7 +135,7 @@ class TestCardsD(unittest.TestCase):
         self.assertEqual(20, self.gs.life[0])
 
         # allow through non-combat damage
-        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1, False)
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1)
         self.assertEqual(17, self.gs.life[0])
 
     def test_davenant_archer(self):
@@ -330,7 +330,6 @@ class TestCardsD(unittest.TestCase):
     def test_desert_twister(self):
         """Destroy target permanent."""
         card = self.g.hand('desert-twister')
-        self.g.mana('GGGGGG')
         t1 = self.g.battlefield('plains')
         t2 = self.g.battlefield('sol-ring', owner=1)
         t3 = self.g.battlefield('scryb-sprites', owner=1)
@@ -576,7 +575,7 @@ class TestCardsD(unittest.TestCase):
         swamp = self.g.battlefield('swamp', owner=1)
         maze = self.g.battlefield('maze-of-ith', owner=1)
 
-        self.g.cast_and_accept(card)
+        self.g.cast_and_accept(card, add_lots_of_mana=False)
 
         self.assertTrue(swamp.is_tapped)
         self.assertTrue(plains.is_tapped)
@@ -595,7 +594,7 @@ class TestCardsD(unittest.TestCase):
         volcanic_island = self.g.battlefield('volcanic-island', owner=1)  # produces ['R', 'U']
         random_spell = self.g.hand('holy-day', owner=1)  # W
 
-        pipeline = AbilityPipeline(0, self.gs, card)
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
         pipeline.advance()
 
         # in response to drain-power, opponent uses up some of their mana

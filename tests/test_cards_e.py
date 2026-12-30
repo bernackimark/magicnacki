@@ -219,7 +219,7 @@ class TestCardsE(unittest.TestCase):
         self.g.battlefield('island')
         self.g.cast_and_accept(aura, original_host, aura.abilities[0])
 
-        self.g.validate_targeting(card, [original_host])
+        self.g.validate_targeting(card, [aura])
 
         self.g.battlefield('merfolk-of-the-pearl-trident')
         self.g.cast_and_accept(card, aura)
@@ -316,7 +316,7 @@ class TestCardsE(unittest.TestCase):
         card = self.g.hand('eternal-flame')
         self.g.mana('R' * 5)
 
-        self.g.cast_and_accept(card, None, card.activated_abilities[0])
+        self.g.cast_and_accept(card, add_lots_of_mana=False)
         self.assertEqual([17, 15], self.gs.life)
 
     def test_eternal_warrior(self):

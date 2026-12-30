@@ -245,7 +245,7 @@ class TestCardsF(unittest.TestCase):
         """Flying {G}, {T}: Add {R}."""
         card = self.g.battlefield('fire-sprites')
         self.g.mana('G')
-        self.g.activate_ability(card.activated_abilities[0])
+        self.g.activate_ability(card.activated_abilities[0], add_mana=False)
         self.assertEqual(1, self.gs.mana_pools[0].available_mana['R'])
         self.assertEqual(0, self.gs.mana_pools[0].available_mana['G'])
 
@@ -332,10 +332,10 @@ class TestCardsF(unittest.TestCase):
         creature = self.g.battlefield('will-o-the-wisp', owner=1)  # {B}: Regenerate
         land = self.g.battlefield('plains', owner=1)
         self.g.battlefield('sol-ring', owner=1)
-        self.g.mana('B', owner=1)
+        opp_swamp = self.g.battlefield('swamp', owner=1)
 
         # validate targeting
-        self.g.validate_targeting(card, [creature, land])
+        self.g.validate_targeting(card, [creature, land, opp_swamp])
 
         # will-o-the-wisp activated regen shield, but it should not be heeded
         self.g.activate_ability(creature.activated_abilities[0], owner=1)

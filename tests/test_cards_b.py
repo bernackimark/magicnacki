@@ -30,7 +30,7 @@ class TestCardsB(unittest.TestCase):
 
         # Player #1 deals 4 damage via sorcery (and 2 to itself)
         s1 = self.g.hand('eternal-flame', owner=1)
-        self.g.cast_and_accept(s1, 0, s1.abilities[0], 1, False)
+        self.g.cast_and_accept(s1, 0, s1.abilities[0], 1)
         self.assertEqual([16, 18], self.gs.life)
 
         # Player #1 deals 9 damage via sorcery (and 5 to itself)
@@ -170,7 +170,7 @@ class TestCardsB(unittest.TestCase):
         self.assertTrue(card.is_tapped)
 
         self.g.mana('WWW')
-        self.g.activate_ability(card.activated_abilities[1], card)
+        self.g.activate_ability(card.activated_abilities[1], card, add_mana=False)
         self.assertFalse(card.is_tapped)
         self.assertEqual(0, sum(self.gs.mana_pools[0].available_mana.values()))
 

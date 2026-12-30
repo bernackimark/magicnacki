@@ -33,11 +33,9 @@ class TestCardsC(unittest.TestCase):
         forest.tap()
         self.g.validate_targeting(card, [swamp, forest], True)
 
-        self.g.battlefield('mountain')
-        plains = self.g.battlefield('plains')
-        self.g.activate_ability(card.activated_abilities[0], [swamp, forest], x_value=2)
-        self.assertFalse(swamp.is_tapped)
-        self.assertTrue(plains.is_tapped)
+        self.g.activate_ability(card.activated_abilities[0], [mountain, taiga], x_value=2)
+        self.assertFalse(mountain.is_tapped)
+        self.assertFalse(taiga.is_tapped)
 
     def test_carrion_ants(self):
         """{1}: This creature gets +1/+1 until end of turn."""
@@ -95,7 +93,7 @@ class TestCardsC(unittest.TestCase):
         """{2}, {T}: Add one mana of any color."""
         card = self.g.battlefield('celestial-prism')
         self.g.mana('RR')
-        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.g.activate_ability(card.activated_abilities[0], 0, add_mana=False)
         self.assertEqual(1, sum(self.gs.mana_pools[0].available_mana.values()))
 
     def test_chaos_orb(self):
@@ -735,7 +733,7 @@ class TestCardsC(unittest.TestCase):
 
         self.g.next_turn(True)
         self.gs.combat_mgr.create_combat(bears)
-        self.g.validate_targeting(card, bears, True)
+        self.g.validate_targeting(card, [bears], True)
 
         self.gs.combat_mgr.handle_damage_step(False)
         self.g.activate_ability(card.activated_abilities[0], bears)

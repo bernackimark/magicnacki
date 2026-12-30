@@ -20,7 +20,7 @@ from models.systems.match import MatchManager
 from models.utils import flip
 from players import ConsolePlayer
 from renderers import ConsoleRenderer
-
+from tests.exceptions_for_tests import TargetingError
 
 load_dotenv()
 GAME_TESTING_SETTINGS_PATH = Path(os.getenv('GAME_TESTING_SETTINGS'))
@@ -228,7 +228,8 @@ class TestGame:
         targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
         target_ids = {t.id_ if isinstance(t, GameCard) else t for t in targets}
         expected_ids = {t.id_ if isinstance(t, GameCard) else t for t in expected}
-        assert target_ids == expected_ids
+        if target_ids != expected_ids:
+            raise TargetingError()
 
     @property
     def gy(self) -> list[list[GameCard | None]]:
