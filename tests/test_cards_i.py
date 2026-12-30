@@ -1,12 +1,9 @@
 import unittest
-from os import pipe
 
 from models.actions.ability_pipeline import AbilityPipeline
-from models.actions.ability_pipeline_support import AbilityAction
 from models.actions.cast import CastWithNoSpellEffect
-from models.events_all import EndStepEvent, CombatEndEvent, DrawStepEvent, AttackEvent
+from models.events_all import DrawStepEvent
 from models.systems.phase import Phase
-from models.constants import Zone, KW
 from tests.setup_helpers import TestGame
 
 class TestCardsI(unittest.TestCase):
@@ -31,21 +28,14 @@ class TestCardsI(unittest.TestCase):
         artifact = self.g.battlefield('sol-ring')
         creature = self.g.battlefield('grizzly-bears', owner=1)
         land = self.g.battlefield('island', owner=1)
-        enchantment = self.g.battlefield('bad-moon')
+        self.g.battlefield('bad-moon')
         self.g.mana('W')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(artifact, targets)
-        self.assertIn(creature, targets)
-        self.assertIn(land, targets)
-        self.assertNotIn(enchantment, targets)
+        self.g.validate_targeting(card, [artifact, creature, land], True)
 
         self.g.activate_ability(card.activated_abilities[0], creature)
         self.assertTrue(creature.is_tapped)
         self.assertFalse(land.is_tapped)
-
 
     def test_ice_storm(self):
         """Destroy target land."""
@@ -54,13 +44,9 @@ class TestCardsI(unittest.TestCase):
         opp_land = self.g.battlefield('plains', owner=1)
         non = self.g.battlefield('grizzly-bears', owner=1)
 
-        # validate targeting
-        targets = card.abilities[0].target_spec.get_targets(self.gs, card, card.abilities[0])
-        self.assertIn(your_land, targets)
-        self.assertIn(opp_land, targets)
-        self.assertNotIn(non, targets)
+        self.g.validate_targeting(card, [your_land, opp_land], True)
 
-        self.g.cast_and_accept(card, opp_land, card.abilities[0])
+        self.g.cast_and_accept(card, opp_land)
         self.assertIn(opp_land, self.g.gy[1])
         self.assertIn(your_land, self.gs.boards[0])
 
@@ -87,7 +73,7 @@ class TestCardsI(unittest.TestCase):
         """Enchant creature Enchanted creature gets +2/-2."""
         card = self.g.hand('immolation')
         host = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertIn(host, self.g.gy[1])
 
     def test_in_the_eye_of_chaos(self):
@@ -116,7 +102,7 @@ class TestCardsI(unittest.TestCase):
         target = self.g.battlefield('grizzly-bears')
         bolt = self.g.hand('lightning-bolt', owner=1)
         bolt2 = self.g.hand('lightning-bolt', owner=1)
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.g.cast_and_accept(bolt, target, bolt.abilities[0])
         self.g.cast_and_accept(bolt2, target, bolt2.abilities[0])
         self.assertIn(target, self.gs.boards[0])
@@ -162,7 +148,7 @@ class TestCardsI(unittest.TestCase):
         self.g.mana_for(card)
         bears = self.g.battlefield('grizzly-bears', owner=1)
         colossus = self.g.battlefield('colossus-of-sardia', owner=1)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertIn(bears, self.g.gy[1])
         self.assertIn(colossus, self.gs.boards[1])
 
@@ -174,9 +160,7 @@ class TestCardsI(unittest.TestCase):
         blocker = self.g.battlefield('cuombajj-witches', owner=1)  # 1/3
         self.g.mana_for(card)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, host)
 
         self.g.combat(host, blocker)
         self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
@@ -190,7 +174,7 @@ class TestCardsI(unittest.TestCase):
         {0}: Untap enchanted creature. Activate only during your turn and only once each turn."""
         host = self.g.battlefield('merfolk-of-the-pearl-trident')
         card = self.g.hand('instill-energy')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         give_haste_eff_spec = card.abilities[0]
         aa = card.activated_abilities[0]
         give_haste_eff_spec.effect.resolve(self.gs, card, host)
@@ -210,7 +194,7 @@ class TestCardsI(unittest.TestCase):
         host = self.g.battlefield('savannah-lions')
         wall = self.g.battlefield('wall-of-wood', owner=1)
         non_wall = self.g.battlefield('savannah-lions', owner=1)
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         can_block = self.gs.perm_querier.can_block
         self.assertTrue(can_block(wall, host))
@@ -222,7 +206,7 @@ class TestCardsI(unittest.TestCase):
         card = self.g.hand('inquisition')
         white = self.g.hand('white-knight', owner=1)
         non_white = self.g.hand('juggernaut', owner=1)
-        self.g.cast_and_accept(card, 1, card.abilities[0])
+        self.g.cast_and_accept(card, 1)
         self.assertTrue(white.is_face_up)
         self.assertTrue(non_white.is_face_up)
         self.assertEqual([20, 19], self.gs.life)
@@ -254,9 +238,7 @@ class TestCardsI(unittest.TestCase):
         bolt2 = self.g.hand('lightning-bolt', owner=1)
         self.g.mana_for(bolt2)
 
-        pipe = AbilityPipeline(0, self.gs, bolt, bolt.abilities[0], targets=[1])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(bolt, 1, bolt.abilities[0])
 
         pay_1 = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(pay_1)
@@ -308,10 +290,7 @@ class TestCardsI(unittest.TestCase):
         flier = self.g.battlefield('scryb-sprites', owner=1)
         self.g.battlefield('savannah-lions', owner=1)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([flier], targets)
+        self.g.validate_targeting(card, [flier], True)
 
         self.g.activate_ability(card.activated_abilities[0], flier)
         self.assertEqual((0, 1), (flier.power, flier.toughness))
@@ -357,9 +336,7 @@ class TestCardsI(unittest.TestCase):
         non_white = self.g.hand('lightning-bolt', owner=1)
         self.g.mana_for(non_white)
 
-        pipe = AbilityPipeline(0, self.gs, white, white.abilities[0], targets=[1])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(white, 1, white.abilities[0])
 
         pay_1 = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(pay_1)
@@ -391,7 +368,7 @@ class TestCardsI(unittest.TestCase):
 
     def test_ivory_tower(self):
         """At the beginning of your upkeep, you gain X life, where X is the number of cards in your hand minus 4."""
-        card = self.g.battlefield('ivory-tower')
+        self.g.battlefield('ivory-tower')
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         self.assertEqual([23, 20], self.gs.life)
 

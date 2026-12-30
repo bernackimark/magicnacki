@@ -200,7 +200,7 @@ class TestCardsD(unittest.TestCase):
         """Target spell or permanent becomes black"""
         card = self.g.hand('deathlace')
         target = self.g.battlefield('aisling-leprechaun', owner=1)  # Green
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.assertEqual(['B'], target.colors)
 
     def test_death_ward(self):
@@ -276,7 +276,7 @@ class TestCardsD(unittest.TestCase):
         card = self.g.hand('demonic-torment')
         host = self.g.battlefield('grizzly-bears')
         attacker = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         self.g.next_turn()
         self.assertFalse(self.gs.perm_querier.can_attack(host))
@@ -291,7 +291,7 @@ class TestCardsD(unittest.TestCase):
         second_card = self.gs.pile_mgr.libraries[0][1]
         lib_ids = (c.id_ for idx, c in enumerate(self.gs.pile_mgr.libraries[0]) if idx != 1)  # for later comparison
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         tutor_second_card = self.gs.pending_choice.get_actions()[1]
         self.gs.choice_mgr.choose(tutor_second_card)
 
@@ -338,7 +338,7 @@ class TestCardsD(unittest.TestCase):
 
         self.g.validate_targeting(card, [t1, t2, t3, t4])
 
-        self.g.cast_and_accept(card, t4, card.abilities[0])
+        self.g.cast_and_accept(card, t4)
         self.assertIn(t4, self.g.gy[1])
 
     def test_detonate(self):
@@ -346,13 +346,10 @@ class TestCardsD(unittest.TestCase):
         Note: if X does not match the target MV, the effect will fizzle."""
         self.gs.hands[0].clear()
         card = self.g.hand('detonate')  # XR
-        self.g.mana('R')
         mox = self.g.battlefield('mox-emerald', owner=1)  # MV=0
 
         # The target's MV matches X, proceed.  X=0
-        pipeline_v_mox = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=0, targets=[mox])
-        pipeline_v_mox.advance()
-        pipeline_v_mox.resolve_ability()
+        self.g.cast_and_accept(card, mox, x_value=0)
         self.assertIn(mox, self.g.gy[1])
         self.assertEqual(20, self.gs.life[1])
 
@@ -448,7 +445,7 @@ class TestCardsD(unittest.TestCase):
 
         self.g.next_turn(True)
         self.gs.combat_mgr.create_combat(attacker)
-        self.g.cast_and_accept(card, attacker, card.abilities[0])
+        self.g.cast_and_accept(card, attacker)
         self.assertEqual(0, attacker.owner_id)
 
         self.g.next_turn(True)
@@ -491,7 +488,7 @@ class TestCardsD(unittest.TestCase):
         # validate targeting
         self.g.validate_targeting(card, [art, enchant])
 
-        self.g.cast_and_accept(card, enchant, card.abilities[0])
+        self.g.cast_and_accept(card, enchant)
         self.assertIn(enchant, self.g.gy[1])
 
     def test_divine_offering(self):
@@ -506,7 +503,7 @@ class TestCardsD(unittest.TestCase):
         """Enchant creature Enchanted creature gets +3/+3."""
         card = self.g.hand('divine-transformation')
         host = self.g.battlefield('savannah-lions')  # 2/1
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertEqual((5, 4), (host.power, host.toughness))
 
         boomerang = self.g.hand('boomerang', owner=1)
@@ -520,7 +517,7 @@ class TestCardsD(unittest.TestCase):
         self.g.graveyard('basalt-monolith')
         colossus = self.g.graveyard('colossus-of-sardia')
         self.g.graveyard('dwarven-warriors')  # not an artifact
-        self.g.cast_and_accept(card, 0, card.abilities[0])
+        self.g.cast_and_accept(card, 0)
         self.assertEqual(4, len(self.gs.pending_choice.get_actions()))  # 3 artifacts & finish action
         select_aladdins_lamp = next(a for a in self.gs.pending_choice.get_actions()
                                     if a.description.startswith('Move ALADDIN'))
@@ -588,7 +585,7 @@ class TestCardsD(unittest.TestCase):
         swamp = self.g.battlefield('swamp', owner=1)
         maze = self.g.battlefield('maze-of-ith', owner=1)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         self.assertTrue(swamp.is_tapped)
         self.assertTrue(plains.is_tapped)
@@ -607,7 +604,7 @@ class TestCardsD(unittest.TestCase):
         volcanic_island = self.g.battlefield('volcanic-island', owner=1)  # produces ['R', 'U']
         random_spell = self.g.hand('holy-day', owner=1)  # W
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipeline = AbilityPipeline(0, self.gs, card)
         pipeline.advance()
 
         # in response to drain-power, opponent uses up some of their mana
@@ -692,7 +689,7 @@ class TestCardsD(unittest.TestCase):
 
         self.g.validate_targeting(card, [a1, a2])
 
-        self.g.cast_and_accept(card, [a1, a2], card.abilities[0])
+        self.g.cast_and_accept(card, [a1, a2])
         self.assertIn(a1, self.gs.exiles[1])
         self.assertIn(a2, self.gs.exiles[1])
         self.assertIn(non_a, self.gs.boards[1])
@@ -716,7 +713,7 @@ class TestCardsD(unittest.TestCase):
         t1 = self.g.battlefield('grizzly-bears', owner=1)
         t2 = self.g.battlefield('ornithopter', owner=1)
 
-        self.g.cast_and_accept(card, [t1, t2], card.abilities[0])
+        self.g.cast_and_accept(card, [t1, t2])
 
         self.assertEqual(['R'], t1.colors)
         self.assertEqual(['R'], t2.colors)

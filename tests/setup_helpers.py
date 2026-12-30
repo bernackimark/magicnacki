@@ -94,11 +94,12 @@ class TestGame:
         for color in mana:
             self.battlefield(lookup[color], owner=owner)
 
-    def mana_for(self, card: GameCard) -> None:
+    def mana_for(self, card: GameCard, cost: str | None = None) -> None:
         """A shorthand way of getting lands/available mana onto the battlefield for a given GameCard's casting cost"""
+        cost = card.casting_cost if cost is None else cost
         lookup = {'B': 'swamp', 'G': 'forest', 'R': 'mountain', 'U': 'island', 'W': 'plains'}
         owner = card.owner_id
-        for char in card.casting_cost[::-1]:
+        for char in cost[::-1]:
             if char in lookup:
                 self.battlefield(lookup[char], owner=owner)
             elif char.isdigit():
@@ -112,12 +113,22 @@ class TestGame:
         aura.host = host
         host.auras.append(aura)
 
-    def activate_ability(self, aa: ActivatedAbility, target: GameCard | int | None = None, owner: int = 0):
+    def activate_ability(self, aa: ActivatedAbility, target: GameCard | list[GameCard] | int | None = None,
+                         owner: int = 0, add_mana: bool = True):
+
+        if add_mana:
+            cost = aa.eff_spec.cost.replace('T', '')
+            self.mana_for(aa.source, cost)
+
         pipeline = AbilityPipeline(owner, self.gs, aa.source, aa.eff_spec)
+
         if target is not None:
-            pipeline.targets.append(target)
+            targets = target if isinstance(target, list) else [target]
+            pipeline.targets = targets
+
         for extra_cost in aa.eff_spec.extra_costs:
             pipeline.selected_extra_costs.append(extra_cost)
+
         pipeline.advance()
         pipeline.resolve_ability()
 
@@ -128,11 +139,14 @@ class TestGame:
         pipeline.advance()
         return pipeline
 
-    def cast_and_accept(self, card: GameCard, target: GameCard | int | None = None,
-                        eff_spec: EffSpec | None = None, owner: int = 0, add_lots_of_mana: bool = True):
+    def cast_and_accept(self, card: GameCard, target: GameCard | list[GameCard] | int | None = None,
+                        eff_spec: EffSpec | None = None, owner: int = 0,
+                        x_value: int | None = None, add_lots_of_mana: bool = True):
+        """if not provided, eff_spec defaults to card.abilities[0]"""
         if card.is_land:
             CastPermanentAction(owner, self.gs, card).play()
             return
+
         # add a boatload of mana
         if add_lots_of_mana and card.casting_cost:
             casting_colors = {color for color in card.casting_cost if color in {'B', 'G', 'R', 'U', 'W'}}
@@ -142,11 +156,14 @@ class TestGame:
             else:
                 self.mana('U' * 6, owner=owner)
 
-        pipeline = AbilityPipeline(owner, self.gs, card, eff_spec)
+        eff_spec = eff_spec if eff_spec else card.abilities[0]
+        pipeline = AbilityPipeline(owner, self.gs, card, eff_spec, x_value=x_value)
         if target is not None:
-            pipeline.targets.append(target)
+            targets = target if isinstance(target, list) else [target]
+            pipeline.targets = targets
         pipeline.advance()
         pipeline.resolve_ability()
+
         PassPriority(flip(owner), self.gs).play()
 
     def card_has_a_registered_listener(self, card: GameCard) -> bool:

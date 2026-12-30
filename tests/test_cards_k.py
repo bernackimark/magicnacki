@@ -22,10 +22,7 @@ class TestCardsK(unittest.TestCase):
         self.assertEqual(1, self.gs.mana_pools[0].available_mana['W'])
         self.g.next_turn()
 
-        # validate targeting
-        eff_spec = card.activated_abilities[1].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([legend, opp_legend], targets)
+        self.g.validate_targeting(card, [legend, opp_legend], True, 1)
 
         self.g.activate_ability(card.activated_abilities[1], opp_legend)
         self.assertIn(opp_legend, self.gs.hands[1])
@@ -60,7 +57,7 @@ class TestCardsK(unittest.TestCase):
 
     def test_keldon_warlord(self):
         """Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control."""
-        non_wall = self.g.battlefield('grizzly-bears')
+        self.g.battlefield('grizzly-bears')
         self.g.battlefield('wall-of-spears')
         self.g.battlefield('grizzly-bears', owner=1)
         card = self.g.battlefield('keldon-warlord')
@@ -100,10 +97,7 @@ class TestCardsK(unittest.TestCase):
         efreet = self.g.battlefield('junun-efreet', owner=1)
         self.g.battlefield('grizzly-bears')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([djinn, efreet], targets)
+        self.g.validate_targeting(card, [djinn, efreet], True)
 
         self.g.activate_ability(card.activated_abilities[0], efreet)
         self.assertIn(efreet, self.g.gy[1])

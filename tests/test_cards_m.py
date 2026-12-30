@@ -54,7 +54,7 @@ class TestCardsM(unittest.TestCase):
 
         # noinspection unresolved-references
         with patch.object(self.gs, 'randomize_event', side_effect=lambda *args, **kwargs: next(mock_results)):
-            self.g.cast_and_accept(card, None, card.abilities[0])
+            self.g.cast_and_accept(card)
 
         self.assertEqual([18, 18], self.gs.life)
 
@@ -93,10 +93,7 @@ class TestCardsM(unittest.TestCase):
         holy_day = self.g.hand('holy-day')
         self.g.mana('W')
 
-        # a land is tapped for mana
-        pipeline = AbilityPipeline(0, self.gs, holy_day, holy_day.abilities[0])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(holy_day, None, holy_day.abilities[0])
         self.assertEqual(1, self.gs.mana_pools[0].available_mana['W'])
 
         # a land tapped but not for mana
@@ -163,7 +160,7 @@ class TestCardsM(unittest.TestCase):
         When there are no lands on the battlefield, sac MV."""
         card = self.g.hand('mana-vortex')
         island_to_sac = self.g.battlefield('island')
-        self.g.cast_and_accept(card, island_to_sac, card.abilities[0])
+        self.g.cast_and_accept(card, island_to_sac)
         self.assertIn(island_to_sac, self.g.gy[0])
 
         opp_land = self.g.battlefield('swamp', owner=1)
@@ -183,10 +180,7 @@ class TestCardsM(unittest.TestCase):
         holy_day = self.g.hand('holy-day')
         self.g.mana('W')
 
-        # a land is tapped for mana
-        pipeline = AbilityPipeline(0, self.gs, holy_day, holy_day.abilities[0])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(holy_day, None, holy_day.abilities[0])
         self.assertEqual(19, self.gs.life[0])
 
         # a land tapped but not for mana
@@ -203,7 +197,7 @@ class TestCardsM(unittest.TestCase):
         card = self.g.hand('marsh-gas')
         bears = self.g.battlefield('grizzly-bears')
         sprites = self.g.battlefield('scryb-sprites', owner=1)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertEqual((0, 2), (bears.power, bears.toughness))
         self.assertEqual((-1, 1), (sprites.power, sprites.toughness))
 
@@ -228,7 +222,7 @@ class TestCardsM(unittest.TestCase):
         non = self.g.battlefield('crusade')
         opp_white = self.g.battlefield('white-knight', owner=1)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertIn(white1, self.gs.exiles[0])
         self.assertIn(white2, self.gs.exiles[0])
         self.assertIn(non, self.gs.boards[0])
@@ -301,10 +295,7 @@ class TestCardsM(unittest.TestCase):
         islandwalker = self.g.battlefield('segovian-leviathan', owner=1)
         self.g.battlefield('grizzly-bears', owner=1)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([islandwalker], targets)
+        self.g.validate_targeting(card, [islandwalker], True)
 
         self.g.activate_ability(card.activated_abilities[0], islandwalker)
         self.assertIn(islandwalker, self.g.gy[1])
@@ -332,7 +323,7 @@ class TestCardsM(unittest.TestCase):
         non = self.g.battlefield('serra-angel')
 
         self.gs.combat_mgr.create_combat(attacker)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertEqual((5, 4), (attacker.power, attacker.toughness))
         self.assertEqual((4, 4), (non.power, non.toughness))
 
@@ -408,10 +399,7 @@ class TestCardsM(unittest.TestCase):
         self.g.attach(aura2, host)
         self.g.attach(aura_non, host_non)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([aura1, aura2], targets)
+        self.g.validate_targeting(card, [aura1, aura2], True)
 
         self.g.activate_ability(card.activated_abilities[0], aura2)
         self.assertIn(aura2, self.g.gy[1])
@@ -463,7 +451,7 @@ class TestCardsM(unittest.TestCase):
 
     def test_moat(self):
         """Creatures without flying can't attack."""
-        card = self.g.battlefield('moat')
+        self.g.battlefield('moat')
         flier = self.g.battlefield('serra-angel')
         non_flier = self.g.battlefield('grizzly-bears')
 
@@ -476,7 +464,7 @@ class TestCardsM(unittest.TestCase):
         """When this creature enters, sacrifice it unless you sacrifice two Swamps"""
         card = self.g.card('mold-demon')
         self.g.battlefield('swamp', cnt=9)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         swamp_cnt_before = len(self.gs.card_filter.on_player_board(0).swamps().result())
         sac_two_swamps = self.gs.pending_choice.get_actions()[0]
         sac_two_swamps.play()
@@ -489,7 +477,7 @@ class TestCardsM(unittest.TestCase):
         attacker = self.g.battlefield('serra-angel')  # 4/4
         non_attacker = self.g.battlefield('grizzly-bears')  # 2/2
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.gs.combat_mgr.create_combat(attacker)
         self.assertEqual((5, 5), (attacker.power, attacker.toughness))
         self.assertEqual((2, 2), (non_attacker.power, non_attacker.toughness))

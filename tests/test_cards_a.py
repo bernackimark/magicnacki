@@ -85,11 +85,10 @@ class TestCardsA(unittest.TestCase):
         self.g.graveyard('savannah-lions', owner=1)
         self.g.mana('BRG')
 
-        # validate targeting
         self.g.validate_targeting(card, [legal], True)
 
         # bounce target
-        self.g.cast_and_accept(card, legal)
+        self.g.activate_ability(card.activated_abilities[0], legal)
         self.assertIn(legal, self.gs.hands[0])
 
     def test_aisling_leprechaun(self):
@@ -222,7 +221,7 @@ class TestCardsA(unittest.TestCase):
         target = self.g.battlefield('savannah-lions')
         illegal = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
 
-        self.g.validate_targeting(card, [target], True)
+        self.g.validate_targeting(card, [target, card], True)
 
         # execute color change
         self.g.activate_ability(aa, target)
@@ -292,9 +291,7 @@ class TestCardsA(unittest.TestCase):
         target = self.g.battlefield('repentant-blacksmith')  # 1/2
 
         self.g.next_turn(True)
-        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[target])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[0], target)
 
         self.g.combat(attacker, target)
         self.assertIn(attacker, self.g.gy[1])
@@ -364,16 +361,9 @@ class TestCardsA(unittest.TestCase):
 
     def test_animate_dead(self):
         card = self.g.hand('animate-dead')
-        target = self.g.battlefield('grizzly-bears')  # 2/2
-        bolt = self.g.hand('lightning-bolt')
-        self.g.mana('BBB')
-        self.g.cast_and_accept(bolt, target, bolt.abilities[0])
-        self.assertIn(target, self.g.gy[0])
+        target = self.g.graveyard('grizzly-bears')
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipeline.targets.append(target)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, target)
         self.assertIn(target, self.gs.boards[0])
         self.assertEqual(1, target.power)  # -1/0
 
@@ -479,9 +469,7 @@ class TestCardsA(unittest.TestCase):
         artifact_creature = self.g.battlefield('ornithopter')  # 0/2
         non_artifact_creature = self.g.battlefield('grizzly-bears')
 
-        eff_spec = card.activated_abilities[0].eff_spec
-        self.assertNotIn(non_artifact_creature, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
-        self.assertIn(artifact_creature, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
+        self.g.validate_targeting(card, [artifact_creature], True)
 
         bolt = self.g.hand('lightning-bolt', owner=1)
         self.g.mana('R', owner=1)
@@ -623,9 +611,8 @@ class TestCardsA(unittest.TestCase):
         self.g.mana('BBBB')
         t1 = self.g.battlefield('grizzly-bears', owner=1)
         t2 = self.g.battlefield('scryb-sprites', owner=1)
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[t1, t2])
-        pipeline.advance()
-        pipeline.resolve_ability()
+
+        self.g.cast_and_accept(card, [t1, t2])
         self.assertEqual(15, self.gs.life[0])
         self.assertIn(t1, self.gs.exiles[1])
         self.assertIn(t2, self.gs.exiles[1])

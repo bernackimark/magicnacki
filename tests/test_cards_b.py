@@ -223,7 +223,7 @@ class TestCardsB(unittest.TestCase):
     def test_birds_of_paradise(self):
         """Flying {T}: Add one mana of any color."""
         card = self.g.battlefield('birds-of-paradise')
-        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.g.activate_ability(card.activated_abilities[0])
         self.assertEqual(1, sum(self.gs.mana_pools[0].available_mana.values()))
 
     def test_black_lotus(self):
@@ -460,10 +460,7 @@ class TestCardsB(unittest.TestCase):
         """Target player draws X cards."""
         self.g.clear_hands()
         card = self.g.hand('braingeyser')
-        self.g.mana('UUUUU')
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=3, targets=[0])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, 0, x_value=3)
         self.assertEqual(3, len(self.gs.hands[0]))
 
     def test_brainwash(self):

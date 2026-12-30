@@ -88,12 +88,9 @@ class TestCardsR(unittest.TestCase):
         self.g.graveyard('ornithopter', owner=1)
         self.g.graveyard('sol-ring')
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([target], targets)
+        self.g.validate_targeting(card, [target])
 
-        self.g.cast_and_accept(card, target, eff_spec)
+        self.g.cast_and_accept(card, target)
         self.assertIn(target, self.gs.hands[0])
 
     def test_rakalite(self):
@@ -117,10 +114,7 @@ class TestCardsR(unittest.TestCase):
         self.g.cast_and_accept(aura, host, aura.abilities[0])
         self.g.battlefield('scryb-sprites')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([host], targets)
+        self.g.validate_targeting(card, [host], True)
 
         self.g.activate_ability(card.activated_abilities[0], host)
         self.assertIn(host, self.g.gy[0])
@@ -139,7 +133,7 @@ class TestCardsR(unittest.TestCase):
 
         self.g.next_turn()
         self.gs.combat_mgr.create_combat(attacker)
-        self.g.cast_and_accept(card, attacker, card.abilities[0])
+        self.g.cast_and_accept(card, attacker)
         self.assertIn(KW.FIRST_STRIKE, attacker.keyword_abilities)
         self.assertIn(KW.RAMPAGE_2, attacker.keyword_abilities)
 
@@ -217,12 +211,9 @@ class TestCardsR(unittest.TestCase):
         self.g.graveyard('sol-ring', owner=1)
         self.g.graveyard('grizzly-bears')
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([target], targets)
+        self.g.validate_targeting(card, [target])
 
-        self.g.cast_and_accept(card, target, eff_spec)
+        self.g.cast_and_accept(card, target)
         self.assertIn(target, self.gs.hands[0])
 
     def test_red_elemental_blast_a(self):
@@ -260,12 +251,9 @@ class TestCardsR(unittest.TestCase):
         b2 = self.g.battlefield('sunken-city', owner=1)
         self.g.battlefield('grizzly-bears', owner=1)
 
-        # validate targeting
-        eff_spec = card.abilities[1]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([b1, b2], targets)
+        self.g.validate_targeting(card, [b1, b2], ability_idx=1)
 
-        self.g.cast_and_accept(card, b2, eff_spec)
+        self.g.cast_and_accept(card, b2, card.abilities[1])
         self.assertIn(b2, self.g.gy[1])
 
     def test_red_mana_battery(self):
@@ -291,7 +279,7 @@ class TestCardsR(unittest.TestCase):
         """Enchant creature Enchanted creature has protection from red. This effect doesn't remove this Aura."""
         card = self.g.hand('red-ward')
         host = self.g.battlefield('white-knight')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertIn(KW.PROTECTION_FROM_RED, host.keyword_abilities)
         self.assertIs(card.host, host)
 
@@ -336,7 +324,7 @@ class TestCardsR(unittest.TestCase):
         (The next time host would be destroyed EOT, instead tap & remove it from combat, and heal all damage on it.)"""
         card = self.g.hand('regeneration')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         self.g.activate_ability(card.activated_abilities[0])
         blocker = self.g.battlefield('shivan-dragon', owner=1)
@@ -352,12 +340,9 @@ class TestCardsR(unittest.TestCase):
         t2 = self.g.graveyard('sol-ring')
         self.g.graveyard('ornithopter', owner=1)
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([t1, t2], targets)
+        self.g.validate_targeting(card, [t1, t2])
 
-        self.g.cast_and_accept(card, t2, eff_spec)
+        self.g.cast_and_accept(card, t2)
         self.assertIn(t2, self.gs.hands[0])
 
     def test_reincarnation(self):
@@ -366,7 +351,7 @@ class TestCardsR(unittest.TestCase):
         gy1 = self.g.graveyard('serra-angel')
         self.g.graveyard('shivan-dragon')
         target = self.g.battlefield('merfolk-of-the-pearl-trident')
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.gs.pile_mgr.destroy(target)
 
         reanimate_serra = self.gs.pending_choice.get_actions()[0]
@@ -381,10 +366,7 @@ class TestCardsR(unittest.TestCase):
         target = self.g.battlefield('sol-ring', owner=1)
         self.g.battlefield('grizzly-bears', owner=1)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([card, target], targets)
+        self.g.validate_targeting(card, [card, target], True)
 
         self.g.activate_ability(card.activated_abilities[0], target)
         self.assertTrue(target.is_tapped)
@@ -394,7 +376,7 @@ class TestCardsR(unittest.TestCase):
         * This Aura deals 1 damage to target player. * Target player gains 1 life."""
         card = self.g.hand('relic-bind')
         host = self.g.battlefield('sol-ring', owner=1)
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         host.tap()
         p1_gain_one_life = self.gs.pending_choice.get_actions()[2]
@@ -491,12 +473,9 @@ class TestCardsR(unittest.TestCase):
         self.g.graveyard('ornithopter', owner=1)
         self.g.graveyard('sol-ring')
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([target], targets)
+        self.g.validate_targeting(card, [target])
 
-        self.g.cast_and_accept(card, target, eff_spec)
+        self.g.cast_and_accept(card, target)
         self.assertIn(target, self.gs.boards[0])
 
     def test_revelation(self):
@@ -520,9 +499,7 @@ class TestCardsR(unittest.TestCase):
         sorcery_pipeline.advance()
         sorcery_spell = self.gs.action_stack.last_action
 
-        card_pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[sorcery_spell])
-        card_pipeline.advance()
-        card_pipeline.resolve_ability()
+        self.g.cast_and_accept(card, sorcery_spell)
 
         sorcery_pipeline.resolve_ability()
         self.assertEqual(16, self.gs.life[1])
@@ -533,7 +510,7 @@ class TestCardsR(unittest.TestCase):
         damage_dealer = self.g.battlefield('grizzly-bears', owner=1)
         PassTheTurn(0, self.gs).play()
         card = self.g.card('reverse-damage')
-        self.g.cast_and_accept(card, damage_dealer, card.abilities[0])
+        self.g.cast_and_accept(card, damage_dealer)
         self.g.combat(damage_dealer, None)
         self.assertEqual(22, self.gs.life[0])
 
@@ -547,7 +524,7 @@ class TestCardsR(unittest.TestCase):
         self.gs.apply_damage(a1, 2, 0)
         self.gs.apply_damage(a2, 3, 0)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertEqual([25, 20], self.gs.life)  # 20 - 5 + 10 = 25
 
     def test_ring_of_immortals(self):
@@ -594,12 +571,9 @@ class TestCardsR(unittest.TestCase):
         com = self.gs.combat_mgr.create_combat(attacker)
         com.add_blocker(blocker)
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([blocker], targets)
+        self.g.validate_targeting(card, [blocker])
 
-        self.g.cast_and_accept(card, blocker, eff_spec)
+        self.g.cast_and_accept(card, blocker)
         self.assertEqual((8, 8), (blocker.power, blocker.toughness))
 
     def test_riptide(self):
@@ -610,7 +584,7 @@ class TestCardsR(unittest.TestCase):
         city = self.g.battlefield('sunken-city')
         bears = self.g.battlefield('grizzly-bears')
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertTrue(merfolk.is_tapped)
         self.assertTrue(opp_merfolk.is_tapped)
         self.assertFalse(city.is_tapped)
@@ -681,10 +655,7 @@ class TestCardsR(unittest.TestCase):
         timmy = self.g.battlefield('prodigal-sorcerer', owner=1)
         self.g.mana('WWW')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([timmy, 0, 1], targets)
+        self.g.validate_targeting(card, [timmy, 0, 1], True)
 
         self.g.activate_ability(card.activated_abilities[0], timmy)
         self.assertIn(timmy, self.g.gy[1])
@@ -714,12 +685,9 @@ class TestCardsR(unittest.TestCase):
         lions.tap()
         bears.tap()
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([lions, bears], targets)
+        self.g.validate_targeting(card, [lions, bears], True)
 
-        self.g.cast_and_accept(card, bears, eff_spec)
+        self.g.cast_and_accept(card, bears, card.activated_abilities[0].eff_spec)
         self.assertIn(bears, self.g.gy[1])
 
     def test_rubinia_soulsinger(self):

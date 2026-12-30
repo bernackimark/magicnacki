@@ -85,9 +85,7 @@ class TestCardsF(unittest.TestCase):
         plains = self.g.hand('plains')
 
         self.g.next_turn()
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card)
 
         self.g.cast_and_accept(forest, add_lots_of_mana=False)
         self.assertEqual(20, self.gs.life[0])
@@ -124,7 +122,7 @@ class TestCardsF(unittest.TestCase):
         """Host has fear (It can't be blocked except by artifact creatures and/or black creatures.)"""
         card = self.g.hand('fear')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertTrue(self.g.card_has_a_registered_listener(card))
 
         artifact = self.g.battlefield('ornithopter', owner=1)
@@ -140,7 +138,7 @@ class TestCardsF(unittest.TestCase):
         """At host's upkeep, F deals 1 damage to that player."""
         card = self.g.hand('feedback')
         host = self.g.battlefield('scryb-sprites', owner=1)
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         self.assertEqual([20, 20], self.gs.life)
@@ -160,7 +158,7 @@ class TestCardsF(unittest.TestCase):
         com = self.gs.combat_mgr.create_combat(attacker)
         com.add_blocker(blocker)
 
-        card.abilities[0].effect.resolve(self.gs, card, attacker)
+        self.g.cast_and_accept(card, attacker)
 
         self.gs.combat_mgr.handle_damage_step(False)
         self.assertTrue(blocker.is_tapped)
@@ -201,7 +199,7 @@ class TestCardsF(unittest.TestCase):
         attacker = self.g.battlefield('grizzly-bears', owner=1)
         self.g.next_turn(True)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertFalse(self.gs.perm_querier.can_attack(attacker))
 
     def test_field_of_dreams(self):
@@ -298,7 +296,7 @@ class TestCardsF(unittest.TestCase):
         """Enchant creature {R}: Enchanted creature gets +1/+0 until end of turn."""
         card = self.g.hand('firebreathing')
         host = self.g.battlefield('scryb-sprites')  # 1/1
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.g.mana('RR')
 
         self.g.activate_ability(card.activated_abilities[0])
@@ -323,7 +321,7 @@ class TestCardsF(unittest.TestCase):
         card = self.g.hand('fishliver-oil')
         host = self.g.battlefield('grizzly-bears')
         blocker = self.g.battlefield('lord-of-atlantis', owner=1)
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         can_block = self.gs.perm_querier.can_block
         self.assertTrue(can_block(blocker, host))
@@ -339,14 +337,11 @@ class TestCardsF(unittest.TestCase):
         card = self.g.hand('fissure')
         creature = self.g.battlefield('will-o-the-wisp', owner=1)  # {B}: Regenerate
         land = self.g.battlefield('plains', owner=1)
-        artifact = self.g.battlefield('sol-ring', owner=1)
+        self.g.battlefield('sol-ring', owner=1)
         self.g.mana('B', owner=1)
 
         # validate targeting
-        targets = card.abilities[0].target_spec.get_targets(self.gs, card, card.abilities[0])
-        self.assertIn(creature, targets)
-        self.assertIn(land, targets)
-        self.assertNotIn(artifact, targets)
+        self.g.validate_targeting(card, [creature, land])
 
         # will-o-the-wisp activated regen shield, but it should not be heeded
         self.g.activate_ability(creature.activated_abilities[0], owner=1)
@@ -388,15 +383,11 @@ class TestCardsF(unittest.TestCase):
         """Choose one - * Destroy target red permanent. * Return target Mountain to its owner's hand."""
         card = self.g.hand('flash-flood')
         red_perm = self.g.battlefield('monss-goblin-raiders', owner=1)
-        illegal = self.g.battlefield('air-elemental', owner=1)
+        self.g.battlefield('air-elemental', owner=1)
         self.g.mana_for(card)
 
-        # validate targeting
-        targets = card.abilities[0].target_spec.get_targets(self.gs, card, card.abilities[0])
-        self.assertIn(red_perm, targets)
-        self.assertNotIn(illegal, targets)
-
-        card.abilities[0].effect.resolve(self.gs, card, red_perm)
+        self.g.validate_targeting(card, [red_perm])
+        self.g.cast_and_accept(card, red_perm)
         self.assertIn(red_perm, self.g.gy[1])
 
     def test_flash_flood_b(self):
@@ -406,13 +397,9 @@ class TestCardsF(unittest.TestCase):
         mountain = self.g.battlefield('mountain', owner=1)
         illegal = self.g.battlefield('island', owner=1)
 
-        # validate targeting
-        targets = card.abilities[1].target_spec.get_targets(self.gs, card, card.abilities[1])
-        self.assertIn(dual_mountain, targets)
-        self.assertIn(mountain, targets)
-        self.assertNotIn(illegal, targets)
+        self.g.validate_targeting(card, [mountain, dual_mountain], ability_idx=1)
 
-        card.abilities[1].effect.resolve(self.gs, card, mountain)
+        self.g.cast_and_accept(card, mountain, card.abilities[1])
         self.assertIn(mountain, self.gs.hands[1])
 
     def test_flashfires(self):
@@ -431,7 +418,7 @@ class TestCardsF(unittest.TestCase):
         """Enchant creature Enchanted creature has flying."""
         card = self.g.hand('flight')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertIn(KW.FLYING, host.keyword_abilities)
 
         self.gs.pile_mgr.destroy(card)
@@ -445,12 +432,7 @@ class TestCardsF(unittest.TestCase):
         non_creature = self.g.battlefield('sol-ring', owner=1)
         self.g.mana('UU')
 
-        # validate targeting
-        targets = card.activated_abilities[0].eff_spec.target_spec.get_targets(self.gs, card,
-                                                                               card.activated_abilities[0].eff_spec)
-        self.assertIn(non_flier, targets)
-        self.assertNotIn(flier, targets)
-        self.assertNotIn(non_creature, targets)
+        self.g.validate_targeting(card, [non_flier], True)
 
         self.g.activate_ability(card.activated_abilities[0], non_flier)
         self.assertTrue(non_flier.is_tapped)
@@ -483,16 +465,11 @@ class TestCardsF(unittest.TestCase):
         card = self.g.battlefield('flying-carpet')
         non_flier = self.g.battlefield('grizzly-bears')
         flier = self.g.battlefield('serra-angel')
-        non_creature = self.g.battlefield('sol-ring')
+        self.g.battlefield('sol-ring')
 
-        # validate targeting
-        targets = card.activated_abilities[0].eff_spec.target_spec.get_targets(self.gs, card,
-                                                                               card.activated_abilities[0].eff_spec)
-        self.assertIn(non_flier, targets)
-        self.assertIn(flier, targets)
-        self.assertNotIn(non_creature, targets)
+        self.g.validate_targeting(card, [non_flier, flier], True)
 
-        card.activated_abilities[0].eff_spec.effect.resolve(self.gs, card, non_flier)
+        self.g.activate_ability(card.activated_abilities[0], non_flier)
         self.assertIn(KW.FLYING, non_flier.keyword_abilities)
 
         self.g.next_turn()
@@ -505,7 +482,7 @@ class TestCardsF(unittest.TestCase):
         bolt = self.g.hand('lightning-bolt', owner=1)
 
         self.g.next_turn(True)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertTrue(self.g.card_has_a_registered_listener(card))
         self.g.combat(attacker, None)
         self.assertEqual(20, self.gs.life[0])

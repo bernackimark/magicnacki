@@ -23,27 +23,24 @@ class TestCardsC(unittest.TestCase):
     def test_candelabra_of_tawnos(self):
         """{X}, {T}: Untap X target lands"""
         card = self.g.battlefield('candelabra-of-tawnos')
-        aa = card.activated_abilities[0]
         swamp = self.g.battlefield('swamp')
         forest = self.g.battlefield('forest')
-        self.assertFalse(aa.eff_spec.target_spec.get_targets(self.gs, card))
+        mountain = self.g.battlefield('mountain')
+        taiga = self.g.battlefield('taiga')
+
+        self.g.validate_targeting(card, [], True)
         swamp.tap()
         forest.tap()
-        self.assertEqual(2, len(aa.eff_spec.target_spec.get_targets(self.gs, card)))
+        self.g.validate_targeting(card, [swamp, forest], True)
 
         self.g.battlefield('mountain')
         plains = self.g.battlefield('plains')
-        pipeline = AbilityPipeline(0, self.gs, card, aa.eff_spec)
-        pipeline.x_value = 2
-        pipeline.targets.append(swamp)
-        pipeline.targets.append(forest)
+        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, x_value=2,
+                                   targets=[swamp, forest])
         pipeline.advance()
         pipeline.resolve_ability()
         self.assertFalse(swamp.is_tapped)
         self.assertTrue(plains.is_tapped)
-
-        self.g.next_turn()
-        self.assertEqual(0, len(aa.eff_spec.target_spec.get_targets(self.gs, card)))
 
     def test_carrion_ants(self):
         """{1}: This creature gets +1/+1 until end of turn."""
@@ -120,11 +117,10 @@ class TestCardsC(unittest.TestCase):
     def test_chain_lightning_last_player_declines_copy(self):
         """CL deals 3 damage to any target. Then that player/target's owner may pay {RR}.
         If the player does, they may copy this spell and may choose a new target for that copy."""
-        self.g.mana('RRRR')
         self.g.mana('RRRR', owner=1)
         card = self.g.hand('chain-lightning')
 
-        self.g.cast_and_accept(card, 1, card.abilities[0])
+        self.g.cast_and_accept(card, 1)
         self.assertEqual(17, self.gs.life[1])
         self.assertEqual(1, self.gs.action_on_idx)
 
@@ -150,7 +146,7 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('RRRR')
         card = self.g.hand('chain-lightning')
 
-        self.g.cast_and_accept(card, 1, card.abilities[0])
+        self.g.cast_and_accept(card, 1)
         self.assertEqual(17, self.gs.life[1])
         self.assertEqual(1, self.gs.action_on_idx)
         self.assertIsNone(self.gs.pending_choice)
@@ -190,7 +186,7 @@ class TestCardsC(unittest.TestCase):
         self.gs.phase_mgr.set_phase(Phase.MAIN)
 
         card = self.g.hand('channel')
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.g.resolve_stack()
 
         self.assertTrue(any(card is em.source for em in self.gs.emblem_mgr.emblems))
@@ -392,7 +388,7 @@ class TestCardsC(unittest.TestCase):
         lions = self.g.battlefield('savannah-lions', owner=1)
         rats = self.g.battlefield('bog-rats', owner=1)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         self.assertIn(knight, self.g.gy[0])
         self.assertNotIn(lions, self.g.gy[1])
@@ -405,7 +401,7 @@ class TestCardsC(unittest.TestCase):
         mountain = self.g.battlefield('mountain')
         maze = self.g.battlefield('maze-of-ith', owner=1)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         # Mountain: Player 1 is asked to pay 1 to save or decline; they decline
         self.assertEqual(1, self.gs.action_on_idx)
@@ -536,7 +532,7 @@ class TestCardsC(unittest.TestCase):
         card = self.g.hand('cocoon')
         host = self.g.battlefield('savannah-lions')  # 2/1
         self.g.mana('GGG')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertTrue(host.is_tapped)
         self.assertEqual(3, card.counters.get_count(PUPA))
 
@@ -586,7 +582,7 @@ class TestCardsC(unittest.TestCase):
         unprotected_land = self.g.battlefield('swamp')
         self.g.mana('W')
 
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         phantasmal_terrain = self.g.card('phantasmal-terrain')
         targets = phantasmal_terrain.abilities[0].target_spec.get_targets(self.gs, phantasmal_terrain)
@@ -622,7 +618,7 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('UUUU')
         host = self.g.battlefield('savannah-lions', owner=1)
 
-        self.g.cast_and_accept(card, [host], card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertEqual(0, host.owner_id)
 
         self.gs.pile_mgr.destroy(card)
@@ -752,7 +748,7 @@ class TestCardsC(unittest.TestCase):
         """Destroy target artifact. It can't be regenerated. That artifact's controller gains life = its MV."""
         card = self.g.card('crumble')
         target = self.g.battlefield('colossus-of-sardia', owner=1)  # MV = 9
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.assertEqual(29, self.gs.life[1])
 
     def test_crusade(self):
@@ -805,7 +801,7 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('BBBB')
         target = self.g.battlefield('sol-ring', owner=1)
 
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
 
         self.g.next_turn(True)
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)

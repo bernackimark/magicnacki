@@ -22,7 +22,7 @@ class TestCardsS(unittest.TestCase):
         mv_5_card = self.g.battlefield('serra-angel')
         card = self.g.hand('sacrifice')
         self.g.mana('B')
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipeline = AbilityPipeline(0, self.gs, card)
         sac = SacCardCost(selected_card=mv_5_card)
         pipeline.cost_results = [sac.pay(self.gs, card)]
         pipeline.finish()
@@ -92,7 +92,7 @@ class TestCardsS(unittest.TestCase):
         self.gs.combat_mgr.create_combat(a1)
         self.gs.combat_mgr.create_combat(a2)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertIn(a1, self.g.gy[1])
         self.assertIn(a2, self.g.gy[1])
         self.assertNotIn(non, self.g.gy[1])
@@ -246,7 +246,7 @@ class TestCardsS(unittest.TestCase):
         t1 = self.g.battlefield('grizzly-bears')
         t2 = self.g.battlefield('argothian-pixies', owner=1)
 
-        self.g.cast_and_accept(card, [t1, t2], card.abilities[0])
+        self.g.cast_and_accept(card, [t1, t2])
         self.assertEqual(['U'], t1.colors)
         self.assertEqual(['U'], t2.colors)
 
@@ -395,7 +395,7 @@ class TestCardsS(unittest.TestCase):
 
         self.g.validate_targeting(card, [legal, target])
 
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.assertIn(target, self.g.gy[1])
 
     def test_shatterstorm(self):
@@ -405,7 +405,7 @@ class TestCardsS(unittest.TestCase):
         a2 = self.g.battlefield('juggernaut')
         non = self.g.battlefield('grizzly-bears', owner=1)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertIn(a1, self.g.gy[1])
         self.assertIn(a2, self.g.gy[0])
         self.assertIn(non, self.gs.boards[1])
@@ -416,7 +416,7 @@ class TestCardsS(unittest.TestCase):
         your_creature = self.g.battlefield('grizzly-bears')
         opp_creature = self.g.battlefield('grizzly-bears', owner=1)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertEqual((2, 4), (your_creature.power, your_creature.toughness))
         self.assertEqual((2, 2), (opp_creature.power, opp_creature.toughness))
 
@@ -431,14 +431,11 @@ class TestCardsS(unittest.TestCase):
         attacker = self.g.battlefield('grizzly-bears', owner=1)
 
         self.g.next_turn(True)
-        self.assertNotIn(attacker, aa.eff_spec.target_spec.get_targets(self.gs, card))
+        self.g.validate_targeting(card, [], True)
         self.gs.combat_mgr.create_combat(attacker)
-        self.assertIn(attacker, aa.eff_spec.target_spec.get_targets(self.gs, card))
+        self.g.validate_targeting(card, [attacker], True)
 
-        ap = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        ap.advance()
-        ap.targets.append(attacker)
-        ap.resolve_ability()
+        self.g.activate_ability(aa, attacker)
         self.gs.combat_mgr.handle_damage_step(False)
         self.assertEqual(2, card.damage_received_this_turn)
         self.assertEqual(20, self.gs.life[0])
@@ -471,7 +468,7 @@ class TestCardsS(unittest.TestCase):
         self.g.next_turn()
         self.g.combat(bears, None)  # 2 damage
         self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1)  # 3 damage
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         self.assertEqual(1, len(self.gs.pending_choice.get_actions()))
 
@@ -517,7 +514,7 @@ class TestCardsS(unittest.TestCase):
 
         self.g.validate_targeting(card, [s1, s2, maze])
 
-        self.g.cast_and_accept(card, maze, card.abilities[0])
+        self.g.cast_and_accept(card, maze)
         self.assertIn(maze, self.g.gy[1])
 
     def test_sirens_call(self):
@@ -533,7 +530,7 @@ class TestCardsS(unittest.TestCase):
 
         self.g.next_turn(True)
         has_sickness = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.g.combat(attacker, None)
         self.gs.event_mgr.emit(EndStepEvent(1))
         self.assertNotIn(attacker, self.g.gy[1])
@@ -592,9 +589,7 @@ class TestCardsS(unittest.TestCase):
         self.gs.combat_mgr.create_combat(a2)
         self.gs.combat_mgr.add_blocker(a2, b2)
 
-        pipeline = AbilityPipeline(0, self.gs, card, aa.eff_spec, targets=[b1, b2])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[0], [b1, b2])
 
         self.gs.combat_mgr.handle_damage_step(False)
         self.assertIn(a1, self.g.gy[0], "Sorrow's Path swap failed; see SorrowsPath()")
@@ -853,18 +848,18 @@ class TestCardsS(unittest.TestCase):
         self.assertEqual(3, len(self.gs.hands[0]))
 
         draw_c2 = self.gs.pending_choice.get_actions()[1]
-        draw_c2.play()  # select blue-elemental-blast as the normal card drawn
+        self.gs.choice_mgr.choose(draw_c2)  # select blue-elemental-blast as the normal card drawn
 
         select_c1 = self.gs.pending_choice.get_actions()[1]
-        select_c1.play()  # select alabaster-potion as the card you want to engage with
+        self.gs.choice_mgr.choose(select_c1)  # select alabaster-potion as the card you want to engage with
         add_to_hand_for_4_life = self.gs.pending_choice.get_actions()[0]
-        add_to_hand_for_4_life.play()  # keep alabaster-potion in hand, decrement 4 life
+        self.gs.choice_mgr.choose(add_to_hand_for_4_life)  # keep alabaster-potion in hand, decrement 4 life
         self.assertEqual(16, self.gs.life[0])
 
         select_c3 = self.gs.pending_choice.get_actions()[0]
-        select_c3.play()  # select colossus-of-sardia as the card you want to engage with (it's the only remaining card)
+        self.gs.choice_mgr.choose(select_c3)  # select colossus-of-sardia as the card you want to engage with (it's the only remaining card)
         place_atop_library = self.gs.pending_choice.get_actions()[-1]
-        place_atop_library.play()  # place colossus-of-sardia atop the library
+        self.gs.choice_mgr.choose(place_atop_library)  # place colossus-of-sardia atop the library
         self.assertEqual(c3, self.gs.pile_mgr.libraries[0][0])
 
         self.assertIsNone(self.gs.pending_choice)

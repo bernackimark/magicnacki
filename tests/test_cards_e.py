@@ -2,7 +2,6 @@ import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
 from models.constants import KW
-from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
@@ -18,9 +17,7 @@ class TestCardsE(unittest.TestCase):
         host = self.g.battlefield('serra-angel', owner=1)
         self.g.mana_for(card)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, host)
 
         self.assertEqual(2, host.damage_received_this_turn)
         self.assertNotIn(KW.FLYING, host.keyword_abilities)
@@ -31,18 +28,13 @@ class TestCardsE(unittest.TestCase):
         self.g.mana_for(card)
         host = self.g.battlefield('grizzly-bears', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, host)
 
         self.assertEqual(0, host.damage_received_this_turn)
         self.assertNotIn(KW.FLYING, host.keyword_abilities)
 
         jump = self.g.hand('jump', owner=1)
-        self.g.mana_for(jump)
-        jump_pipe = AbilityPipeline(1, self.gs, jump, jump.abilities[0], targets=[host])
-        jump_pipe.advance()
-        jump_pipe.resolve_ability()
+        self.g.cast_and_accept(card, host, owner=1)
         self.assertIn(KW.FLYING, host.keyword_abilities)
 
     def test_earthquake(self):
@@ -83,21 +75,13 @@ class TestCardsE(unittest.TestCase):
         self.g.mana('UU')
         attacker = self.g.battlefield('grizzly-bears')
         blocker = self.g.battlefield('serra-angel', owner=1)
-        non_attacker = self.g.battlefield('scryb-sprites')
+        self.g.battlefield('scryb-sprites')
 
         com = self.gs.combat_mgr.create_combat(attacker)
         com.add_blocker(blocker)
+        self.g.validate_targeting(card, [attacker], True)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(attacker, targets)
-        self.assertNotIn(blocker, targets)
-        self.assertNotIn(non_attacker, targets)
-
-        pipe = AbilityPipeline(0, self.gs, card, eff_spec, targets=[attacker])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[0], attacker)
 
         self.gs.combat_mgr.handle_damage_step(False)
         self.assertFalse(attacker.is_tapped)
@@ -172,20 +156,15 @@ class TestCardsE(unittest.TestCase):
         """{T}: Add {C}. {T}: Regenerate target Elephant."""
         card = self.g.battlefield('elephant-graveyard')
         elephant = self.g.battlefield('war-mammoth')
-        non_elephant = self.g.battlefield('grizzly-bears')
+        self.g.battlefield('grizzly-bears')
 
         # {T}: Add {C}
         self.g.activate_ability(card.activated_abilities[0])
         self.assertTrue(card.is_tapped)
         self.assertEqual(1, self.gs.mana_pools[0].available_mana['C'])
 
-        # validate targeting
-        eff_spec = card.activated_abilities[1].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(elephant, targets)
-        self.assertNotIn(non_elephant, targets)
-
         # {T}: Regenerate target Elephant
+        self.g.validate_targeting(card, [elephant], True, 1)
         card.untap()
         self.g.activate_ability(card.activated_abilities[1], elephant)
         self.gs.pile_mgr.destroy(elephant)
@@ -239,13 +218,13 @@ class TestCardsE(unittest.TestCase):
         card = self.g.hand('enchantment-alteration')
         aura = self.g.hand('holy-strength')
         original_host = self.g.battlefield('grizzly-bears')  # 2/2
+        self.g.battlefield('island')
         self.g.cast_and_accept(aura, original_host, aura.abilities[0])
 
-        illegal_host = self.g.battlefield('island')
-        self.assertNotIn(illegal_host, card.abilities[0].target_spec.get_targets(self.gs, card))
+        self.g.validate_targeting(card, [original_host])
 
         self.g.battlefield('merfolk-of-the-pearl-trident')
-        self.g.cast_and_accept(card, aura, card.abilities[0])
+        self.g.cast_and_accept(card, aura)
         self.assertEqual(1, len(self.gs.pending_choice.get_actions()))
 
     def test_energy_flux(self):
@@ -321,7 +300,7 @@ class TestCardsE(unittest.TestCase):
         card = self.g.hand('erosion')
         host = self.g.battlefield('maze-of-ith', owner=1)
         self.g.mana('W', owner=1)
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         self.assertIsNone(self.gs.pending_choice)
@@ -339,16 +318,14 @@ class TestCardsE(unittest.TestCase):
         card = self.g.hand('eternal-flame')
         self.g.mana('R' * 5)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, None, card.activated_abilities[0])
         self.assertEqual([17, 15], self.gs.life)
 
     def test_eternal_warrior(self):
         """Enchant creature Enchanted creature has vigilance."""
         card = self.g.hand('eternal-warrior')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertIn(KW.VIGILANCE, host.keyword_abilities)
 
     def test_eureka(self):
@@ -361,7 +338,7 @@ class TestCardsE(unittest.TestCase):
         self.g.hand('aladdins-lamp')
         self.g.hand('winter-orb', owner=1)
         p1c2 = self.g.hand('grizzly-bears', owner=1)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         merfolk_to_board = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(merfolk_to_board)
@@ -399,7 +376,7 @@ class TestCardsE(unittest.TestCase):
         """Enchant land Enchanted land is a Swamp."""
         card = self.g.hand('evil-presence')
         host = self.g.battlefield('taiga', owner=1)  # Mountain Forest
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         self.assertIn(host, self.gs.card_filter.swamps().result()[:])
         self.assertNotIn(host, self.gs.card_filter.mountains().result()[:])
@@ -410,18 +387,13 @@ class TestCardsE(unittest.TestCase):
         """{1W}, {T}: Destroy target black creature."""
         card = self.g.hand('exorcist')
         black = self.g.battlefield('bog-wraith', owner=1)
-        non_black = self.g.battlefield('savannah-lions', owner=1)
-        black_non_creature = self.g.battlefield('bad-moon', owner=1)
+        self.g.battlefield('savannah-lions', owner=1)
+        self.g.battlefield('bad-moon', owner=1)
         self.g.mana('WW')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(black, targets)
-        self.assertNotIn(non_black, targets)
-        self.assertNotIn(black_non_creature, targets)
+        self.g.validate_targeting(card, [black], True)
 
-        eff_spec.effect.resolve(self.gs, card, black)
+        self.g.activate_ability(card.activated_abilities[0], black)
         self.assertIn(black, self.g.gy[1])
 
     def test_eye_for_an_eye(self):
@@ -431,7 +403,7 @@ class TestCardsE(unittest.TestCase):
         attacker = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
 
         self.g.next_turn(True)
-        self.g.cast_and_accept(card, attacker, card.abilities[0])
+        self.g.cast_and_accept(card, attacker)
         self.g.combat(attacker, None)
         self.assertEqual([18, 18], self.gs.life)
 

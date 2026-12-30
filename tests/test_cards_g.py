@@ -62,7 +62,7 @@ class TestCardsG(unittest.TestCase):
         island = self.g.battlefield('island', owner=1)
         self.assertEqual((1, 1), (card.power, card.toughness))
 
-        com = self.gs.combat_mgr.create_combat(card)
+        self.gs.combat_mgr.create_combat(card)
         self.assertEqual((2, 2), (card.power, card.toughness))
 
         # turn island into forest
@@ -284,7 +284,7 @@ class TestCardsG(unittest.TestCase):
         """Enchant creature Enchanted creature gets +2/+2."""
         card = self.g.hand('giant-strength')
         host = self.g.battlefield('grizzly-bears')  # 2/2
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertEqual((4, 4), (host.power, host.toughness))
 
     def test_giant_tortoise(self):
@@ -340,7 +340,7 @@ class TestCardsG(unittest.TestCase):
         self.g.next_turn(True)
         self.g.combat(wolves, wall)
 
-        self.g.cast_and_accept(card, wall, card.abilities[0])
+        self.g.cast_and_accept(card, wall)
         self.assertEqual(1, wolves.counters.get_count(STUN))
 
         self.g.next_turn()
@@ -363,7 +363,7 @@ class TestCardsG(unittest.TestCase):
         self.gs.combat_mgr.create_combat(attacker)
         com = self.gs.combat_mgr.get_combat(attacker)
         com.add_blocker(wall)
-        self.g.cast_and_accept(card, wall, card.abilities[0])
+        self.g.cast_and_accept(card, wall)
         self.assertTrue(wall.power > 9)
         self.gs.combat_mgr.handle_damage_step(False)
         self.assertEqual(0, wall.damage_dealt_this_turn)
@@ -377,7 +377,7 @@ class TestCardsG(unittest.TestCase):
         attacker = self.g.battlefield('craw-wurm', owner=1)  # 6/4
 
         self.g.next_turn(True)
-        self.g.cast_and_accept(card, wall, card.abilities[0])
+        self.g.cast_and_accept(card, wall)
         self.g.combat(attacker, wall)
         self.gs.event_mgr.emit(CombatEndEvent(0))
         self.assertIn(attacker, self.g.gy[1])
@@ -389,7 +389,7 @@ class TestCardsG(unittest.TestCase):
         attacker = self.g.battlefield('craw-wurm', owner=1)  # 6/4
 
         self.g.next_turn(True)
-        self.g.cast_and_accept(card, wall, card.abilities[0])
+        self.g.cast_and_accept(card, wall)
         self.assertTrue(self.g.card_has_a_registered_listener(card))
         self.assertTrue(attacker.zone == Zone.BATTLEFIELD)
         self.assertTrue(wall.zone == Zone.BATTLEFIELD)
@@ -408,7 +408,7 @@ class TestCardsG(unittest.TestCase):
 
         self.g.next_turn()
         self.g.combat(attacker, wall)
-        self.g.cast_and_accept(card, wall, card.abilities[0])
+        self.g.cast_and_accept(card, wall)
         reanimate_angel = self.gs.pending_choice.get_actions()[1]
         self.gs.choice_mgr.choose(reanimate_angel)
         self.assertIn(angel, self.gs.boards[1])
@@ -428,7 +428,7 @@ class TestCardsG(unittest.TestCase):
         """Enchant land As long as enchanted land is a basic Mountain, Goblin creatures get +0/+2."""
         card = self.g.hand('goblin-caves')
         host = self.g.battlefield('mountain')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         goblin = self.g.battlefield('monss-goblin-raiders')
         self.assertEqual((1, 3), (goblin.power, goblin.toughness))
@@ -441,7 +441,7 @@ class TestCardsG(unittest.TestCase):
         """Enchant land As long as enchanted land is a basic Mountain, Goblin creatures get +0/+2."""
         card = self.g.hand('goblin-caves')
         host = self.g.battlefield('maze-of-ith')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         goblin = self.g.battlefield('monss-goblin-raiders')
         self.assertEqual((1, 1), (goblin.power, goblin.toughness))
@@ -455,13 +455,9 @@ class TestCardsG(unittest.TestCase):
         wall = self.g.battlefield('wall-of-wood', owner=1)
         non_wall = self.g.battlefield('grizzly-bears', owner=1)
 
-        # validate targeting
-        aa = card.activated_abilities[0]
-        targets = aa.eff_spec.target_spec.get_targets(self.gs, card, aa.eff_spec)
-        self.assertIn(wall, targets)
-        self.assertNotIn(non_wall, targets)
+        self.g.validate_targeting(card, [wall], True)
 
-        pipe = AbilityPipeline(0, self.gs, card, aa.eff_spec, targets=[wall],
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[wall],
                                selected_extra_costs=[SacSelfCost()])
         pipe.advance()
         pipe.resolve_ability()
@@ -508,7 +504,7 @@ class TestCardsG(unittest.TestCase):
         """As long as host is a basic Mountain, all Goblins get +1/+0. When GS LTB, it deals 1 damage to each Goblin"""
         card = self.g.hand('goblin-shrine')
         host = self.g.battlefield('mountain')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         goblin = self.g.battlefield('monss-goblin-raiders')  # 1/1
         self.assertEqual(2, goblin.power)
         self.gs.pile_mgr.destroy(card)
@@ -520,16 +516,12 @@ class TestCardsG(unittest.TestCase):
         self.g.clear_hands()
         card = self.g.battlefield('goblin-wizard')
         monss = self.g.hand('monss-goblin-raiders')
-        non_goblin = self.g.hand('savannah-lions')
+        self.g.hand('savannah-lions')
         self.g.mana('R')
 
-        # goblin to board: validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(monss, targets)
-        self.assertNotIn(non_goblin, targets)
+        self.g.validate_targeting(card, [monss], True)
 
-        eff_spec.effect.resolve(self.gs, card, monss)
+        self.g.activate_ability(card.activated_abilities[0], monss)
         self.assertIn(monss, self.gs.boards[0])
 
         card.activated_abilities[1].eff_spec.effect.resolve(self.gs, card, monss)
@@ -579,15 +571,11 @@ class TestCardsG(unittest.TestCase):
         """{T}: This creature deals 1 damage to target creature with flying."""
         card = self.g.battlefield('grapeshot-catapult')
         flier = self.g.battlefield('scryb-sprites')
-        non_flier = self.g.battlefield('savannah-lions')
+        self.g.battlefield('savannah-lions')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(flier, targets)
-        self.assertNotIn(non_flier, targets)
+        self.g.validate_targeting(card, [flier], True)
 
-        eff_spec.effect.resolve(self.gs, card, flier)
+        self.g.activate_ability(card.activated_abilities[0], flier)
         self.assertIn(flier, self.g.gy[0])
 
     def test_grave_robbers(self):
@@ -598,18 +586,15 @@ class TestCardsG(unittest.TestCase):
         self.g.graveyard('savannah-lions', owner=1)
         self.g.battlefield('sol-ring')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([l1, l2], targets)
+        self.g.validate_targeting(card, [l1, l2], True)
 
-        eff_spec.effect.resolve(self.gs, card, l2)
+        self.g.activate_ability(card.activated_abilities[0], l2)
         self.assertIn(l2, self.gs.exiles[1])
         self.assertEqual([22, 20], self.gs.life)
 
     def test_gravity_sphere(self):
         """All creatures lose flying."""
-        card = self.g.battlefield('gravity-sphere')
+        self.g.battlefield('gravity-sphere')
         flier = self.g.battlefield('serra-angel')
         self.assertNotIn(KW.FLYING, flier.keyword_abilities)
 
@@ -646,10 +631,8 @@ class TestCardsG(unittest.TestCase):
         self.g.mana('WW')
         self.g.mana('R', owner=1)
 
-        bolt_pipe = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[0])
-        bolt_pipe.advance()
         self.g.activate_ability(card.activated_abilities[0], bolt)
-        bolt_pipe.resolve_ability()
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1)
         self.assertEqual([20, 20], self.gs.life)
 
     def test_greed(self):
@@ -684,7 +667,7 @@ class TestCardsG(unittest.TestCase):
         """Enchant creature Enchanted creature has protection from green. This effect doesn't remove this Aura."""
         card = self.g.hand('green-ward')
         host = self.g.battlefield('savannah-lions')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertIn(KW.PROTECTION_FROM_GREEN, host.keyword_abilities)
 
     def test_guardian_angel(self):
@@ -702,9 +685,7 @@ class TestCardsG(unittest.TestCase):
         pipe.advance()
         pipe.resolve_ability()
 
-        bolt_pipe = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[0])
-        bolt_pipe.advance()
-        bolt_pipe.resolve_ability()
+        self.g.cast_and_accept(bolt, 1, bolt.abilities[0], 1)
         self.assertEqual(18, self.gs.life[0])
 
         pipe2 = self.gs.get_player_emblems(0)[0]

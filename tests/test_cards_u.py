@@ -28,8 +28,7 @@ class TestCardsU(unittest.TestCase):
         """Host gets +3/+3. At host's upkeep, put a -1/-1 counter on host."""
         card = self.g.battlefield('unstable-mutation')
         host = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
-        self.g.attach(card, host)
-        card.abilities[1].effect.resolve(self.gs, card, host)
+        self.g.cast_and_accept(card, host, card.abilities[1])
         self.assertEqual(4, host.power)
 
         self.g.next_turn()

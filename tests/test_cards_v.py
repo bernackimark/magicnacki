@@ -43,7 +43,7 @@ class TestCardsV(unittest.TestCase):
         """Whenever host blocks / becomes blocked by a non-Wall creature, destroy that creature at end of combat"""
         card = self.g.hand('venom')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         blocker = self.g.battlefield('shivan-dragon', owner=1)
         self.g.next_turn()
 
@@ -58,7 +58,7 @@ class TestCardsV(unittest.TestCase):
         """Whenever host blocks / becomes blocked by a non-Wall creature, destroy that creature at end of combat"""
         card = self.g.hand('venom')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         blocker = self.g.battlefield('wall-of-brambles', owner=1)
         self.g.next_turn()
 
@@ -86,10 +86,7 @@ class TestCardsV(unittest.TestCase):
         self.g.battlefield('grizzly-bears')  # 2/2
         self.g.battlefield('savannah-lions')  # 2/1
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[1])
-        pipeline.advance()
-        pipeline.resolve_ability()
-
+        self.g.cast_and_accept(card, None, card.abilities[1])
         self.assertTrue(self.g.card_has_a_registered_listener(card),
                         "Because VD is going to the gy and getting resurrected; its listener ain't registering")
 
@@ -112,9 +109,7 @@ class TestCardsV(unittest.TestCase):
         self.g.mana('UUUUUU')
         self.g.battlefield('grizzly-bears')  # unused
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[1])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, None, card.abilities[1])
 
         decline_copy_go_to_gy = self.gs.pending_choice.get_actions()[-1]
         self.gs.choice_mgr.choose(decline_copy_go_to_gy)
@@ -136,7 +131,7 @@ class TestCardsV(unittest.TestCase):
         m2 = self.g.battlefield('mountain', owner=1)
         Regenerate().resolve(self.gs, m2, m2)
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], 2, targets=[m1, m2])
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], x_value=2, targets=[m1, m2])
         pipeline.advance()
         pipeline.resolve_ability()
 

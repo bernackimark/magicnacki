@@ -24,10 +24,7 @@ class TestCardsL(unittest.TestCase):
         com = self.gs.combat_mgr.create_combat(attacker)
         com.add_blocker(blocker)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([attacker, blocker], targets)
+        self.g.validate_targeting(card, [attacker, blocker], True)
 
         self.g.activate_ability(card.activated_abilities[0], blocker)
         self.assertEqual(3, blocker.damage_received_this_turn)
@@ -47,7 +44,7 @@ class TestCardsL(unittest.TestCase):
         """Enchant creature Enchanted creature has first strike."""
         card = self.g.hand('lance')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertIn(KW.FIRST_STRIKE, host.keyword_abilities)
 
     def test_land_equilibrium(self):
@@ -177,10 +174,7 @@ class TestCardsL(unittest.TestCase):
         island.tap()
         swamp.tap()
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([island, swamp], targets)
+        self.g.validate_targeting(card, [island, swamp], True)
 
         self.g.activate_ability(card.activated_abilities[0], island)
         self.assertFalse(island.is_tapped)
@@ -367,7 +361,7 @@ class TestCardsL(unittest.TestCase):
         """Target spell or permanent becomes green. (Mana symbols on that permanent remain unchanged.)"""
         card = self.g.hand('lifelace')
         lions = self.g.battlefield('savannah-lions', owner=1)
-        self.g.cast_and_accept(card, lions, card.abilities[0])
+        self.g.cast_and_accept(card, lions)
         self.assertEqual(['G'], lions.colors)
 
     def test_lifetap(self):
@@ -389,7 +383,7 @@ class TestCardsL(unittest.TestCase):
     def test_lightning_bolt(self):
         """Lightning Bolt deals 3 damage to any target."""
         card = self.g.hand('lightning-bolt')
-        self.g.cast_and_accept(card, 1, card.abilities[0])
+        self.g.cast_and_accept(card, 1)
         self.assertEqual([20, 17], self.gs.life)
 
     def test_living_armor(self):
@@ -412,12 +406,9 @@ class TestCardsL(unittest.TestCase):
         host = self.g.battlefield('sol-ring')
         self.g.battlefield('grizzly-bears')
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([host], targets)
+        self.g.validate_targeting(card, [host])
 
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         bolt = self.g.hand('lightning-bolt', owner=1)
         self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1)
@@ -575,7 +566,7 @@ class TestCardsL(unittest.TestCase):
         self.g.clear_hands()
         card = self.g.hand('lure')
         host = self.g.battlefield('shivan-dragon')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         self.gs.action_on_idx = 1
         pass_priority = self.gs.get_available_actions(1)[0]

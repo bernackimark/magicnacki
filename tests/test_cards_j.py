@@ -13,7 +13,7 @@ class TestCardsJ(unittest.TestCase):
 
     def test_jacques_le_vert(self):
         """Green creatures you control get +0/+2."""
-        card = self.g.battlefield('jacques-le-vert')
+        self.g.battlefield('jacques-le-vert')
         bears = self.g.battlefield('grizzly-bears')
         opp_bears = self.g.battlefield('grizzly-bears', owner=1)
         non_green = self.g.battlefield('savannah-lions')
@@ -90,10 +90,7 @@ class TestCardsJ(unittest.TestCase):
         self.g.battlefield('scryb-sprites')
         self.g.mana('WWW')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([tapped], targets)
+        self.g.validate_targeting(card, [tapped], True)
 
         self.g.activate_ability(card.activated_abilities[0], tapped)
         self.assertFalse(tapped.is_tapped)
@@ -114,9 +111,7 @@ class TestCardsJ(unittest.TestCase):
         wolves = self.g.battlefield('tundra-wolves')
         opp_blue_card = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[2])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, None, card.abilities[2])
 
         select_u = next(a for a in self.gs.pending_choice.get_actions() if 'U' in a.description)
         self.gs.choice_mgr.choose(select_u)
@@ -175,7 +170,7 @@ class TestCardsJ(unittest.TestCase):
         """Target creature gains flying until end of turn."""
         card = self.g.hand('jump')
         target = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.assertIn(KW.FLYING, target.keyword_abilities)
 
         self.g.next_turn(True)
@@ -216,8 +211,7 @@ class TestCardsJ(unittest.TestCase):
         p0_a2 = self.g.battlefield('meekstone')  # MV = 1
         p1_a1 = self.g.battlefield('pyramids', owner=1)
 
-        card_pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        card_pipeline.resolve_ability()
+        self.g.cast_and_accept(card)
         self.assertEqual(0, p0_c1.owner_id)  # not exhanged
         self.assertEqual(0, p1_c1.owner_id)  # exchanged
         self.assertEqual(1, p0_c2.owner_id)  # exchanged
@@ -241,8 +235,7 @@ class TestCardsJ(unittest.TestCase):
         p1_c1 = self.g.battlefield('serra-angel', owner=1)
         p1_a1 = self.g.battlefield('pyramids', owner=1)
 
-        card_pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        card_pipeline.resolve_ability()
+        self.g.cast_and_accept(card)
         self.assertIn(p1_c1, self.gs.boards[0])  # THE CARD IS ON THE CORRECT BOARD; OwnershipModQuery could be busted?
         self.assertEqual(0, p1_c1.owner_id)  # exchanged
         self.assertEqual(1, p0_c1.owner_id)  # exchanged

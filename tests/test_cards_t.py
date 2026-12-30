@@ -38,9 +38,7 @@ class TestCardsT(unittest.TestCase):
         wolves = self.g.battlefield('tundra-wolves', owner=1)
 
         # attach to lions; at lions' upkeep, toughness drops to 0, lions die
-        cast = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[lions])
-        cast.advance()
-        cast.resolve_ability()
+        self.g.cast_and_accept(card, lions)
         self.g.next_turn(True)
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         self.gs.event_mgr.emit(StateBasedEvent())  # <- should I really need to manually trigger this here?
@@ -112,7 +110,7 @@ class TestCardsT(unittest.TestCase):
         target = self.g.battlefield('grizzly-bears', owner=1)
 
         self.g.next_turn(True)
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.assertTrue(target.is_tapped)
 
         self.g.next_turn()
@@ -126,7 +124,7 @@ class TestCardsT(unittest.TestCase):
         different_attacker = self.g.battlefield('merfolk-of-the-pearl-trident')
 
         self.g.next_turn()
-        self.g.cast_and_accept(card, attacker, card.abilities[0])
+        self.g.cast_and_accept(card, attacker)
         self.assertFalse(self.gs.perm_querier.can_block(blocker, attacker))
         self.assertTrue(self.gs.perm_querier.can_block(blocker, different_attacker))
 
@@ -139,7 +137,7 @@ class TestCardsT(unittest.TestCase):
         colorless Tetravite artifact creature tokens, who each fly & "This token can't be enchanted."
         At your upkeep, you may exile any number of tokens created with T to put that many +1/+1 counters on T."""
         card = self.g.hand('tetravus')
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.gs.choice_mgr.clear_current()
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         create_2_tokens = self.gs.pending_choice.get_actions()[1]
@@ -151,7 +149,6 @@ class TestCardsT(unittest.TestCase):
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         decline_creating_more_tetravites = self.gs.pending_choice.get_actions()[-1]
         self.gs.choice_mgr.choose(decline_creating_more_tetravites)
-        decline_creating_more_tetravites.play()
         exile_2_tetravites = self.gs.pending_choice.get_actions()[-2]
         self.gs.choice_mgr.choose(exile_2_tetravites)
         self.assertEqual(0, len(self.gs.card_filter.by_slug('tetravite').result()))
@@ -244,8 +241,8 @@ class TestCardsT(unittest.TestCase):
         self.assertTrue(card.is_tapped)
 
         self.g.next_turn()
-        skip_turn_and_untap_tv = self.gs.pending_choice.options[0]
-        skip_turn_and_untap_tv.play()
+        skip_turn_and_untap_tv = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(skip_turn_and_untap_tv)
         self.assertEqual(1, self.gs.player_turn_idx)
 
         self.g.next_turn(True)
@@ -269,10 +266,8 @@ class TestCardsT(unittest.TestCase):
         self.g.hand('island')
         self.g.hand('island')
         card = self.g.hand('timetwister')
-        # self.g.cast_and_accept(card, None, card.abilities[0])
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipeline.advance()
-        pipeline.resolve_ability()
+
+        self.g.cast_and_accept(card)
         self.assertTrue(7, len(self.gs.pile_mgr.hands[0]))
         self.assertIn(card, self.g.gy[0])
         self.assertNotEqual(hand_snapshot, self.gs.pile_mgr.hands[0])

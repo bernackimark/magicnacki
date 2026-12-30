@@ -1,11 +1,10 @@
 import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
-from models.actions.cast import CastWithNoSpellEffect
 from models.cost import SacCardCost
-from models.events_all import EndStepEvent, CombatEndEvent, DrawStepEvent, AttackEvent
+from models.events_all import AttackEvent
 from models.systems.phase import Phase
-from models.constants import Zone, KW
+from models.constants import KW
 from tests.setup_helpers import TestGame
 
 class TestCardsH(unittest.TestCase):
@@ -98,7 +97,7 @@ class TestCardsH(unittest.TestCase):
     def test_healing_salve(self):
         """Choose 1 - * Target player gains 3 life. * Prevent next 3 damage that would be dealt to any target EOT."""
         card = self.g.hand('healing-salve')
-        self.g.cast_and_accept(card, 0, card.abilities[0])
+        self.g.cast_and_accept(card, 0)
         self.assertEqual(23, self.gs.life[0])
 
         card = self.g.hand('healing-salve')
@@ -114,7 +113,7 @@ class TestCardsH(unittest.TestCase):
         t1 = self.g.battlefield('grizzly-bears')
         t2 = self.g.battlefield('shivan-dragon', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipe = AbilityPipeline(0, self.gs, card)
         pipe.advance()
         add_bears = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(add_bears)
@@ -129,7 +128,7 @@ class TestCardsH(unittest.TestCase):
         aa = regen_creature.activated_abilities[0]
         self.g.mana('B', owner=1)
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
+        pipeline = AbilityPipeline(0, self.gs, card)
         pipeline.advance()
 
         regen_pipeline = AbilityPipeline(1, self.gs, regen_creature, aa.eff_spec, targets=[regen_creature])
@@ -163,17 +162,14 @@ class TestCardsH(unittest.TestCase):
         self.g.graveyard('juggernaut', owner=1)
         self.g.next_turn()
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([gy1, gy2], targets)
+        self.g.validate_targeting(card, [gy1, gy2], True)
 
         # validate activation window
         self.assertEqual(0, len(self.gs.get_available_activated_abilities(card)))
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         self.assertEqual(1, len(self.gs.get_available_activated_abilities(card)))
 
-        pipe = AbilityPipeline(0, self.gs, card, eff_spec, targets=[gy2],
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[gy2],
                                selected_extra_costs=[SacCardCost(selected_card=sac)])
         pipe.advance()
         pipe.resolve_ability()
@@ -203,7 +199,7 @@ class TestCardsH(unittest.TestCase):
         """Enchant creature Enchanted creature gets +0/+2. {W}: Enchanted creature gets +0/+1 until end of turn."""
         card = self.g.hand('holy-armor')
         host = self.g.battlefield('tundra-wolves')  # 1/1
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertEqual((1, 3), (host.power, host.toughness))
 
         self.g.activate_ability(card.activated_abilities[0])
@@ -214,7 +210,7 @@ class TestCardsH(unittest.TestCase):
         card = self.g.hand('holy-day')
         attacker = self.g.battlefield('grizzly-bears')
         bolt = self.g.battlefield('lightning-bolt')
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         self.g.combat(attacker, None)  # damage prevented by holy-day
         self.g.cast_and_accept(bolt, 1, bolt.abilities[0])  # non-damage still gets through
@@ -225,7 +221,7 @@ class TestCardsH(unittest.TestCase):
         card = self.g.hand('holy-light')
         white = self.g.battlefield('savannah-lions')
         non_white = self.g.battlefield('scryb-sprites', owner=1)  # 1/1
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertIn(white, self.gs.boards[0])
         self.assertIn(non_white, self.g.gy[1])
 
@@ -233,7 +229,7 @@ class TestCardsH(unittest.TestCase):
         """Enchant creature Enchanted creature gets +1/+2."""
         card = self.g.hand('holy-strength')
         host = self.g.battlefield('ornithopter')  # 0/2
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertEqual((1, 4), (host.power, host.toughness))
 
         self.gs.pile_mgr.destroy(card)
@@ -310,7 +306,7 @@ class TestCardsH(unittest.TestCase):
         mine = self.g.battlefield('howling-mine', owner=1)
         bear = self.g.battlefield('grizzly-bears', owner=1)
 
-        self.g.cast_and_accept(card, 1, card.abilities[0])
+        self.g.cast_and_accept(card, 1)
         self.assertIn(ring, self.gs.boards[0])
         self.assertIn(orni, self.gs.hands[1])
         self.assertIn(mine, self.gs.hands[1])
@@ -346,10 +342,7 @@ class TestCardsH(unittest.TestCase):
         self.g.battlefield('ornithopter')
         self.g.next_turn()
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([ring], targets)
+        self.g.validate_targeting(card, [ring], True)
 
         self.g.activate_ability(card.activated_abilities[0], ring)
         self.assertTrue(ring.is_tapped)

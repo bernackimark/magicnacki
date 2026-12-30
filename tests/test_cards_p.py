@@ -61,10 +61,7 @@ class TestCardsP(unittest.TestCase):
         self.assertTrue(pipeline.can_begin())
 
         self.g.next_turn()
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipeline.targets.append(c_1)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, c_1)
         self.assertIn(KW.ISLANDWALK, c_1.keyword_abilities)
 
     def test_pavel_maliki(self):
@@ -111,11 +108,7 @@ class TestCardsP(unittest.TestCase):
         self.g.activate_ability(aa, card)
 
         bolt = self.g.hand('lightning-bolt', owner=1)
-        self.g.mana('R', owner=1)
-        pipeline = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0])
-        pipeline.targets.append(card)
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(bolt, card, bolt.abilities[0], 1)
         self.assertEqual(1, card.damage_received_this_turn)
         self.assertEqual(18, self.gs.life[0])
 
@@ -174,7 +167,7 @@ class TestCardsP(unittest.TestCase):
         """As this Aura enters, choose a basic land type. Host is the chosen type."""
         card = self.g.hand('phantasmal-terrain')
         target = self.g.battlefield('mountain', owner=1)
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         convert_to_swamp = self.gs.pending_choice.get_actions()[4]
         convert_to_swamp.play()
         self.assertIn(target, self.gs.card_filter.on_player_board(1).swamps().result())
@@ -201,7 +194,7 @@ class TestCardsP(unittest.TestCase):
         attacker = self.g.battlefield('grizzly-bears')
         blocker = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
 
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.g.combat(attacker, blocker)
         self.assertEqual((1, 4), (blocker.power, blocker.toughness))
         self.assertEqual(2, blocker.damage_received_this_turn)
@@ -462,7 +455,7 @@ class TestCardsP(unittest.TestCase):
         """As PC ETB, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying,
         or a 1/6 Wall artifact creature with defender in addition to its other types."""
         card = self.g.hand('primal-clay')
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         choose_artifact = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(choose_artifact)
@@ -474,7 +467,7 @@ class TestCardsP(unittest.TestCase):
         """As PC ETB, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying,
         or a 1/6 Wall artifact creature with defender in addition to its other types."""
         card = self.g.hand('primal-clay')
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         choose_flier = self.gs.pending_choice.get_actions()[1]
         self.gs.choice_mgr.choose(choose_flier)
@@ -486,7 +479,7 @@ class TestCardsP(unittest.TestCase):
         """As PC ETB, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying,
         or a 1/6 Wall artifact creature with defender in addition to its other types."""
         card = self.g.hand('primal-clay')
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
 
         choose_wall = self.gs.pending_choice.get_actions()[2]
         self.gs.choice_mgr.choose(choose_wall)
@@ -528,10 +521,7 @@ class TestCardsP(unittest.TestCase):
     def test_psionic_blast(self):
         """Deal 4 damage to any target & 2 to yourself"""
         card = self.g.hand('psionic-blast')
-        self.g.mana('UUUU')
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[1])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, 1)
         self.assertEqual([18, 16], self.gs.life)
 
     def test_psionic_entity(self):
@@ -578,7 +568,7 @@ class TestCardsP(unittest.TestCase):
         """Enchant land Whenever enchanted land becomes tapped, this Aura deals 2 damage to that land's controller."""
         card = self.g.hand('psychic-venom')
         host = self.g.battlefield('taiga', owner=1)
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
 
         host.tap()
         self.assertEqual([20, 18], self.gs.life)
@@ -587,7 +577,7 @@ class TestCardsP(unittest.TestCase):
         """When host dies, bounce host instead. You may pay {UUU} to bounce this aura."""
         card = self.g.hand('puppet-master')
         host = self.g.battlefield('grizzly-bears')
-        self.g.cast_and_accept(card, host, card.abilities[0])
+        self.g.cast_and_accept(card, host)
         self.assertTrue(self.gs.mana_pools[0].available_mana['U'] >= 3)
         self.gs.pile_mgr.destroy(host)
         bounce_aura = self.gs.pending_choice.get_actions()[0]
@@ -599,7 +589,7 @@ class TestCardsP(unittest.TestCase):
         """Target spell or permanent becomes white. (Mana symbols on that permanent remain unchanged.)"""
         card = self.g.hand('purelace')
         target = self.g.battlefield('grizzly-bears', owner=1)
-        self.g.cast_and_accept(card, target, card.abilities[0])
+        self.g.cast_and_accept(card, target)
         self.assertEqual(['W'], target.colors)
 
     def test_pyramids_a(self):
@@ -615,10 +605,7 @@ class TestCardsP(unittest.TestCase):
         host_non = self.g.battlefield('grizzly-bears')
         self.g.cast_and_accept(aura_non, host_non, aura_non.abilities[0])
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([aura], targets)
+        self.g.validate_targeting(card, [aura], True)
 
         self.g.activate_ability(card.activated_abilities[0], aura)
         self.assertIn(aura, self.g.gy[0])
@@ -632,10 +619,7 @@ class TestCardsP(unittest.TestCase):
         swamp = self.g.battlefield('swamp')
         self.g.battlefield('grizzly-bears')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[1].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([island, swamp], targets)
+        self.g.validate_targeting(card, [island, swamp], True, 1)
 
         self.g.activate_ability(card.activated_abilities[1], island)
         stone_rain = self.g.hand('stone-rain')

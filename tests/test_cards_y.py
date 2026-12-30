@@ -1,12 +1,9 @@
 import unittest
 
-from models.constants import KW
-from models.events_all import BlockEvent
-from models.systems.phase import Phase
 from tests.setup_helpers import TestGame
 
 
-class TestCardsWXYZ(unittest.TestCase):
+class TestCardsY(unittest.TestCase):
     def setUp(self):
         self.g = TestGame()
         self.gs = self.g.gs

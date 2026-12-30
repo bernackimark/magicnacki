@@ -58,9 +58,7 @@ class TestCardsN(unittest.TestCase):
         self.g.battlefield('white-knight')
         self.g.battlefield('serra-angel')
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card)
 
         self.assertEqual(3, len(self.gs.pending_choice.get_actions()))  # Pay 0, 1, or 2 life
         pay_2_for_a_2_2 = self.gs.pending_choice.get_actions()[-1]
@@ -78,7 +76,7 @@ class TestCardsN(unittest.TestCase):
         c2 = self.g.library('barls-cage', owner=1)
         c3 = self.g.library('candelabra-of-tawnos', owner=1)
 
-        self.g.cast_and_accept(card, 1, card.abilities[0])
+        self.g.cast_and_accept(card, 1)
         order_cba = self.gs.pending_choice.get_actions()[-2]
         self.gs.choice_mgr.choose(order_cba)
         self.assertEqual([c3, c2, c1], self.gs.pile_mgr.libraries[1])
@@ -207,7 +205,7 @@ class TestCardsN(unittest.TestCase):
         creature = self.g.battlefield('savannah-lions', owner=1)
         enchant = self.g.battlefield('bad-moon')
         land = self.g.battlefield('plains', owner=1)
-        self.g.cast_and_accept(card, None, card.abilities[0])
+        self.g.cast_and_accept(card)
         self.assertTrue(card.is_tapped)
 
         self.g.next_turn()
@@ -281,10 +279,7 @@ class TestCardsN(unittest.TestCase):
         target = self.g.battlefield('bog-wraith', owner=1)
         self.g.battlefield('black-knight', owner=1)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([target], targets)
+        self.g.validate_targeting(card, [target], True)
 
         self.g.activate_ability(card.activated_abilities[0], target)
         self.assertIn(target, self.g.gy[1])
