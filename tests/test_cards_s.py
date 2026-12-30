@@ -110,10 +110,7 @@ class TestCardsS(unittest.TestCase):
         creature = self.g.battlefield('grizzly-bears')
         self.g.attach(aura2, creature)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([aura], targets)
+        self.g.validate_targeting(card, [aura], True)
 
         self.g.activate_ability(card.activated_abilities[0], aura)
         self.assertIn(aura, self.g.gy[0])
@@ -196,10 +193,7 @@ class TestCardsS(unittest.TestCase):
         self.g.battlefield('grizzly-bears')
         self.g.mana('G')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([other_artifact, target], targets)
+        self.g.validate_targeting(card, [other_artifact, target], True)
 
         pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[target],
                                selected_extra_costs=[SacSelfCost()])
@@ -399,10 +393,7 @@ class TestCardsS(unittest.TestCase):
         legal = self.g.battlefield('juggernaut')
         self.g.battlefield('grizzly-bears')
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertEqual([legal, target], targets)
+        self.g.validate_targeting(card, [legal, target])
 
         self.g.cast_and_accept(card, target, card.abilities[0])
         self.assertIn(target, self.g.gy[1])
@@ -466,10 +457,28 @@ class TestCardsS(unittest.TestCase):
     def test_silhouette(self):
         """Choose target creature. If a spell or ability that targets that creature would cause a source
         to deal damage to that creature EOT, prevent that damage."""
+        raise NotImplementedError("This requires the damage target to know that the source card/ability/effect is "
+                                  "explicitly targeting it.")
 
     def test_simulacrum(self):
         """You gain life = damage dealt to you EOT.
         S deals damage to target creature you control = damage dealt to you EOT."""
+        card = self.g.hand('simulacrum')
+        shivan = self.g.battlefield('shivan-dragon')  # 5/5
+        bears = self.g.battlefield('grizzly-bears', owner=1)
+        bolt = self.g.hand('lightning-bolt', owner=1)
+
+        self.g.next_turn()
+        self.g.combat(bears, None)  # 2 damage
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1)  # 3 damage
+        self.g.cast_and_accept(card, None, card.abilities[0])
+
+        self.assertEqual(1, len(self.gs.pending_choice.get_actions()))
+
+        choose_shivan = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(choose_shivan)
+        self.assertEqual([20, 20], self.gs.life)
+        self.assertIn(shivan, self.g.gy[0])
 
     def test_sindbad(self):
         """{T}: Draw a card and reveal it. If it isn't a land card, discard it."""
@@ -483,9 +492,33 @@ class TestCardsS(unittest.TestCase):
 
     def test_singing_tree(self):
         """{T}: Target attacking creature has base power 0 until end of turn."""
+        card = self.g.battlefield('singing-tree')
+        aura = self.g.battlefield('holy-strength', owner=1)  # 1/2
+        host = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+        self.g.cast_and_accept(aura, host, aura.abilities[0], 1)
+        self.g.battlefield('shivan-dragon', owner=1)
+
+        self.g.next_turn(True)
+        self.gs.combat_mgr.create_combat(host)
+
+        self.g.validate_targeting(card, [host], True)
+
+        self.g.activate_ability(card.activated_abilities[0], host)
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertEqual([19, 20], self.gs.life)
 
     def test_sinkhole(self):
         """Destroy target land."""
+        card = self.g.hand('sinkhole')
+        s1 = self.g.battlefield('swamp')
+        s2 = self.g.battlefield('swamp')
+        maze = self.g.battlefield('maze-of-ith', owner=1)
+        self.g.battlefield('grizzly-bears', owner=1)
+
+        self.g.validate_targeting(card, [s1, s2, maze])
+
+        self.g.cast_and_accept(card, maze, card.abilities[0])
+        self.assertIn(maze, self.g.gy[1])
 
     def test_sirens_call(self):
         """All non-Wall creatures the active player has controlled continuously since BOT must attack.
@@ -510,9 +543,25 @@ class TestCardsS(unittest.TestCase):
 
     def test_sisters_of_the_flame(self):
         """{T}: Add {R}."""
+        card = self.g.battlefield('sisters-of-the-flame')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['R'])
 
     def test_skull_of_orm(self):
         """{5}, {T}: Return target enchantment card from your graveyard to your hand."""
+        card = self.g.battlefield('skull-of-orm')
+        self.g.mana('WWWWW')
+        aura = self.g.graveyard('holy-strength')
+        global_ = self.g.graveyard('bad-moon')
+        self.g.graveyard('unholy-strength', owner=1)
+        self.g.battlefield('phantasmal-terrain')
+
+        self.g.validate_targeting(card, [aura, global_], True)
+
+        self.g.activate_ability(card.activated_abilities[0], global_)
+        self.assertTrue(card.is_tapped)
+        self.assertIn(global_, self.gs.hands[0])
 
     def test_smoke(self):
         """Players can't untap more than one creature during their untap steps."""

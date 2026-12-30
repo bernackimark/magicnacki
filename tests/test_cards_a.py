@@ -75,24 +75,21 @@ class TestCardsA(unittest.TestCase):
 
     def test_active_volcano(self):
         """Choose one - * Destroy target blue permanent. * Return target Island to its owner's hand."""
+        raise ValueError("Still needs to be written; logic should work fine")
 
     def test_adun_oakenshield(self):
         """{BRG}, {T}: Return target creature card from your graveyard to your hand."""
         card = self.g.battlefield('adun-oakenshield')
         legal = self.g.graveyard('grizzly-bears')
-        illegal_1 = self.g.graveyard('sol-ring')
-        illegal_2 = self.g.graveyard('savannah-lions', owner=1)
+        self.g.graveyard('sol-ring')
+        self.g.graveyard('savannah-lions', owner=1)
         self.g.mana('BRG')
 
         # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(legal, targets)
-        self.assertNotIn(illegal_1, targets)
-        self.assertNotIn(illegal_2, targets)
+        self.g.validate_targeting(card, [legal], True)
 
         # bounce target
-        eff_spec.effect.resolve(self.gs, card, legal)
+        self.g.cast_and_accept(card, legal)
         self.assertIn(legal, self.gs.hands[0])
 
     def test_aisling_leprechaun(self):
@@ -137,23 +134,19 @@ class TestCardsA(unittest.TestCase):
 
     def test_alabaster_potion(self):
         """Choose 1 - * Target player gains X life. * Prevent the next X damage that would be dealt to any target EOT"""
+        raise ValueError("Still needs to be written; logic should work fine")
 
     def test_aladdin(self):
         """{1RR}, {T}: Gain control of target artifact for as long as you control this creature."""
         card = self.g.battlefield('aladdin')
         target = self.g.battlefield('sol-ring', owner=1)
-        illegal_1 = self.g.battlefield('grizzly-bears', owner=1)
-        illegal_2 = self.g.battlefield('savannah-lions')
+        self.g.battlefield('grizzly-bears', owner=1)
+        self.g.battlefield('savannah-lions')
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(target, targets)
-        self.assertNotIn(illegal_1, targets)
-        self.assertNotIn(illegal_2, targets)
+        self.g.validate_targeting(card, [target], True)
 
         # steal
-        eff_spec.effect.resolve(self.gs, card, target)
+        self.g.activate_ability(card.activated_abilities[0], target)
         self.assertIn(target, self.gs.boards[0])
 
         # still stolen
@@ -191,14 +184,9 @@ class TestCardsA(unittest.TestCase):
         card = self.g.battlefield('aladdins-ring')
         target = self.g.battlefield('serra-angel', owner=1)  # 4/4
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(target, targets)
-        self.assertIn(0, targets)
-        self.assertIn(1, targets)
+        self.g.validate_targeting(card, [target, 0, 1], True)
 
-        eff_spec.effect.resolve(self.gs, card, target)
+        self.g.activate_ability(card.activated_abilities[0], target)
         self.assertIn(target, self.g.gy[1])
 
     def test_ali_baba(self):
@@ -206,16 +194,11 @@ class TestCardsA(unittest.TestCase):
         card = self.g.battlefield('ali-baba')
         your_wall = self.g.battlefield('wall-of-water')
         their_wall = self.g.battlefield('wall-of-wood', owner=1)
-        non_wall = self.g.battlefield('grizzly-bears', owner=1)
+        self.g.battlefield('grizzly-bears', owner=1)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(your_wall, targets)
-        self.assertIn(their_wall, targets)
-        self.assertNotIn(non_wall, targets)
+        self.g.validate_targeting(card, [your_wall, their_wall], True)
 
-        eff_spec.effect.resolve(self.gs, card, their_wall)
+        self.g.activate_ability(card.activated_abilities[0], their_wall)
         self.assertTrue(their_wall.is_tapped)
 
     def test_ali_from_cairo(self):
@@ -239,14 +222,10 @@ class TestCardsA(unittest.TestCase):
         target = self.g.battlefield('savannah-lions')
         illegal = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
 
-        # validate targeting
-        eff_spec = aa.eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(target, targets)
-        self.assertNotIn(illegal, targets)
+        self.g.validate_targeting(card, [target], True)
 
         # execute color change
-        eff_spec.effect.resolve(self.gs, card, target)
+        self.g.activate_ability(aa, target)
         self.assertEqual(['G'], target.colors)
 
         # send source to graveyard, validate target is still ['G'], reanimate source and re-check
@@ -484,15 +463,12 @@ class TestCardsA(unittest.TestCase):
     def test_argivian_archaeologist(self):
         """{WW}, {T}: Return target artifact card from your graveyard to your hand."""
         card = self.g.battlefield('argivian-archaeologist')
-        c1 = self.g.graveyard('scryb-sprites')
         c2 = self.g.graveyard('sol-ring')
         c3 = self.g.graveyard('juggernaut')
+        self.g.graveyard('scryb-sprites')
         self.g.mana('WW')
 
-        eff_spec = card.activated_abilities[0].eff_spec
-        self.assertNotIn(c1, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
-        self.assertIn(c2, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
-        self.assertIn(c3, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
+        self.g.validate_targeting(card, [c2, c3], True)
 
         self.g.activate_ability(card.activated_abilities[0], c3)
         self.assertIn(c3, self.gs.hands[0])
@@ -693,10 +669,7 @@ class TestCardsA(unittest.TestCase):
         artifact = self.g.battlefield('ornithopter')
         non_artifact = self.g.battlefield('air-elemental')  # 4/4
 
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertNotIn(artifact, targets)
-        self.assertIn(non_artifact, targets)
+        self.g.validate_targeting(card, [non_artifact], True)
 
         self.g.activate_ability(card.activated_abilities[0], non_artifact)
         self.assertTrue(non_artifact.is_artifact)

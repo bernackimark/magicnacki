@@ -7,6 +7,7 @@ from models.cost import SacCardCost
 from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
 from models.constants import Zone, KW
+from tests.exceptions_for_tests import NeedsTestWritten
 from tests.setup_helpers import TestGame
 
 
@@ -126,7 +127,7 @@ class TestCardsD(unittest.TestCase):
         bolt = self.g.hand('lightning-bolt', owner=1)
         self.g.mana('R', owner=1)
 
-        # prevent combast damage
+        # prevent combat damage
         self.g.next_turn(True)
         self.g.cast_and_accept(card, eff_spec=card.abilities[0])
         self.gs.combat_mgr.create_combat(attacker)
@@ -143,12 +144,11 @@ class TestCardsD(unittest.TestCase):
         attacker = self.g.battlefield('scryb-sprites', owner=1)
 
         self.g.next_turn(True)
-        eff_spec = card.activated_abilities[0].eff_spec
-        self.assertNotIn(attacker, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
+        self.g.validate_targeting(card, [], True)
         self.gs.combat_mgr.create_combat(attacker)
-        self.assertIn(attacker, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
+        self.g.validate_targeting(card, [attacker], True)
 
-        eff_spec.effect.resolve(self.gs, card, attacker)
+        self.g.activate_ability(card.activated_abilities[0], attacker)
         self.assertIn(attacker, self.g.gy[1])
 
         # extra test on combat manager to ensure a creature killed before combat damage doesn't deal its damage
@@ -291,7 +291,7 @@ class TestCardsD(unittest.TestCase):
         second_card = self.gs.pile_mgr.libraries[0][1]
         lib_ids = (c.id_ for idx, c in enumerate(self.gs.pile_mgr.libraries[0]) if idx != 1)  # for later comparison
 
-        self.g.cast_and_accept(card, eff_spec=card.abilities[0])
+        self.g.cast_and_accept(card, None, card.abilities[0])
         tutor_second_card = self.gs.pending_choice.get_actions()[1]
         self.gs.choice_mgr.choose(tutor_second_card)
 
@@ -314,15 +314,12 @@ class TestCardsD(unittest.TestCase):
         self.g.next_turn(True)
         attacker = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[1].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertNotIn(attacker, targets)
+        self.g.validate_targeting(card, [], True, 1)
 
         self.gs.combat_mgr.create_combat(attacker)
         self.gs.combat_mgr.handle_damage_step(False)
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(attacker, targets)
+
+        self.g.validate_targeting(card, [attacker], True, 1)
 
         self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
         self.gs.action_on_idx = 0
@@ -339,13 +336,7 @@ class TestCardsD(unittest.TestCase):
         t3 = self.g.battlefield('scryb-sprites', owner=1)
         t4 = self.g.battlefield('bad-moon', owner=1)
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(t1, targets)
-        self.assertIn(t2, targets)
-        self.assertIn(t3, targets)
-        self.assertIn(t4, targets)
+        self.g.validate_targeting(card, [t1, t2, t3, t4])
 
         self.g.cast_and_accept(card, t4, card.abilities[0])
         self.assertIn(t4, self.g.gy[1])
@@ -470,9 +461,7 @@ class TestCardsD(unittest.TestCase):
         self.g.mana('RRRRR')
         target = self.g.battlefield('will-o-the-wisp', owner=1)
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[target])
-        x_action = SelectXAction2(0, self.gs, pipeline, 4)
-        x_action.play()
+        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[target], x_value=4)
         pipeline.advance()
         self.assertFalse(self.gs.pending_choice)
         pipeline.resolve_ability()
@@ -495,19 +484,15 @@ class TestCardsD(unittest.TestCase):
     def test_disenchant(self):
         """Destroy target artifact or enchantment."""
         card = self.g.hand('disenchant')
-        a = self.g.battlefield('ornithopter', owner=1)
-        e = self.g.battlefield('crusade', owner=1)
-        c = self.g.battlefield('scryb-sprites', owner=1)
+        art = self.g.battlefield('ornithopter', owner=1)
+        enchant = self.g.battlefield('crusade', owner=1)
+        self.g.battlefield('scryb-sprites', owner=1)
 
         # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(a, targets)
-        self.assertIn(e, targets)
-        self.assertNotIn(c, targets)
+        self.g.validate_targeting(card, [art, enchant])
 
-        self.g.cast_and_accept(card, e, card.abilities[0])
-        self.assertIn(e, self.g.gy[1])
+        self.g.cast_and_accept(card, enchant, card.abilities[0])
+        self.assertIn(enchant, self.g.gy[1])
 
     def test_divine_offering(self):
         """Destroy target artifact. You gain life equal to its mana value."""
@@ -603,9 +588,7 @@ class TestCardsD(unittest.TestCase):
         swamp = self.g.battlefield('swamp', owner=1)
         maze = self.g.battlefield('maze-of-ith', owner=1)
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, None, card.abilities[0])
 
         self.assertTrue(swamp.is_tapped)
         self.assertTrue(plains.is_tapped)
@@ -653,9 +636,7 @@ class TestCardsD(unittest.TestCase):
         self.g.attach(card, host)
         self.assertIs(card.host, host)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[6].eff_spec, targets=[host])  # {('G', 'R')}
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[6], host)  # {('G', 'R')} <- that's the combo at index 6
         self.assertEqual({'G', 'R'}, set(host.colors))
 
         self.assertFalse(card.activated_abilities[6].eff_spec.effect.can_activate(self.gs, card))
@@ -663,10 +644,7 @@ class TestCardsD(unittest.TestCase):
 
         self.g.next_turn(True)
         self.assertTrue(card.activated_abilities[6].eff_spec.effect.can_activate(self.gs, card))
-        pipe = AbilityPipeline(0, self.gs, card,
-                               card.activated_abilities[20].eff_spec, targets=[host])  # {('G', 'W', 'B')}
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[20], host)  # # {('G', 'W', 'B')} is the combo at index 20
         self.assertEqual({'U', 'R', 'B'}, set(host.colors))
 
         self.gs.pile_mgr.destroy(host)
@@ -677,6 +655,7 @@ class TestCardsD(unittest.TestCase):
         """At your upkeep, destroy the creature with the least power w/o regen.
         If two or more creatures are tied for least power, you choose one of them.
         When there are no creatures on the battlefield, sac DOH"""
+        raise NeedsTestWritten()
 
     def test_drowned(self):
         """{B}: Regenerate this creature."""
@@ -711,16 +690,9 @@ class TestCardsD(unittest.TestCase):
         a2 = self.g.battlefield('juggernaut', owner=1)
         non_a = self.g.battlefield('crusade', owner=1)
 
-        # validate targeting
-        eff_spec = card.abilities[0]
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(a1, targets)
-        self.assertIn(a2, targets)
-        self.assertNotIn(non_a, targets)
+        self.g.validate_targeting(card, [a1, a2])
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[a1, a2])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, [a1, a2], card.abilities[0])
         self.assertIn(a1, self.gs.exiles[1])
         self.assertIn(a2, self.gs.exiles[1])
         self.assertIn(non_a, self.gs.boards[1])
@@ -729,13 +701,9 @@ class TestCardsD(unittest.TestCase):
         """{T}: Destroy target Wall."""
         card = self.g.battlefield('dwarven-demolition-team')
         wall = self.g.battlefield('wall-of-brambles', owner=1)
-        non_wall = self.g.battlefield('air-elemental', owner=1)
+        self.g.battlefield('air-elemental', owner=1)
 
-        # validate targeting
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(wall, targets)
-        self.assertNotIn(non_wall, targets)
+        self.g.validate_targeting(card, [wall], True)
 
         self.g.activate_ability(card.activated_abilities[0], wall)
         self.assertTrue(card.is_tapped)
@@ -748,9 +716,7 @@ class TestCardsD(unittest.TestCase):
         t1 = self.g.battlefield('grizzly-bears', owner=1)
         t2 = self.g.battlefield('ornithopter', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[t1, t2])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, [t1, t2], card.abilities[0])
 
         self.assertEqual(['R'], t1.colors)
         self.assertEqual(['R'], t2.colors)

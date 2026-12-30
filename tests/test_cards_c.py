@@ -11,6 +11,7 @@ from models.game_card.counter_tokens import PLUS_ONE_ZERO, PUPA, STORAGE, WIND, 
 from models.events_all import CombatEndEvent, UpkeepEvent, DiscardStepEvent, StateBasedEvent
 from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import NeedsTestWritten
 from tests.setup_helpers import TestGame
 
 
@@ -123,9 +124,7 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('RRRR', owner=1)
         card = self.g.hand('chain-lightning')
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[1])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, 1, card.abilities[0])
         self.assertEqual(17, self.gs.life[1])
         self.assertEqual(1, self.gs.action_on_idx)
 
@@ -151,9 +150,7 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('RRRR')
         card = self.g.hand('chain-lightning')
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[1])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, 1, card.abilities[0])
         self.assertEqual(17, self.gs.life[1])
         self.assertEqual(1, self.gs.action_on_idx)
         self.assertIsNone(self.gs.pending_choice)
@@ -193,9 +190,7 @@ class TestCardsC(unittest.TestCase):
         self.gs.phase_mgr.set_phase(Phase.MAIN)
 
         card = self.g.hand('channel')
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, None, card.abilities[0])
         self.g.resolve_stack()
 
         self.assertTrue(any(card is em.source for em in self.gs.emblem_mgr.emblems))
@@ -240,9 +235,7 @@ class TestCardsC(unittest.TestCase):
         self.g.next_turn(True)
 
         self.gs.combat_mgr.create_combat(juggernaut)
-        pipeline = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec, targets=[juggernaut])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.activate_ability(card.activated_abilities[0].eff_spec, juggernaut)
         self.gs.combat_mgr.handle_damage_step(False)
         self.assertEqual(20, self.gs.life[0])
 
@@ -279,10 +272,7 @@ class TestCardsC(unittest.TestCase):
         mammoth = self.g.battlefield('war-mammoth', owner=1)  # 3/3
         rats = self.g.battlefield('bog-rats', owner=1)  # 1/1
 
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertIn(mammoth, targets)
-        self.assertNotIn(rats, targets)
+        self.g.validate_targeting(card, [mammoth], True)
 
         self.g.next_turn(True)
         self.g.activate_ability(card.activated_abilities[0], mammoth)
@@ -314,10 +304,7 @@ class TestCardsC(unittest.TestCase):
         knight = self.g.battlefield('black-knight', owner=1)  # 2/2 Protection From White, First Strike
         wolves = self.g.battlefield('tundra-wolves', owner=1)  # 1/1 First Strike
 
-        eff_spec = card.activated_abilities[0].eff_spec
-        targets = eff_spec.target_spec.get_targets(self.gs, card, eff_spec)
-        self.assertNotIn(knight, targets)
-        self.assertIn(wolves, targets)
+        self.g.validate_targeting(card, [wolves, card], True)
 
         self.g.next_turn(True)
         self.g.activate_ability(card.activated_abilities[0], wolves)
@@ -405,9 +392,7 @@ class TestCardsC(unittest.TestCase):
         lions = self.g.battlefield('savannah-lions', owner=1)
         rats = self.g.battlefield('bog-rats', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, None, card.abilities[0])
 
         self.assertIn(knight, self.g.gy[0])
         self.assertNotIn(lions, self.g.gy[1])
@@ -420,9 +405,7 @@ class TestCardsC(unittest.TestCase):
         mountain = self.g.battlefield('mountain')
         maze = self.g.battlefield('maze-of-ith', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, None, card.abilities[0])
 
         # Mountain: Player 1 is asked to pay 1 to save or decline; they decline
         self.assertEqual(1, self.gs.action_on_idx)
@@ -509,6 +492,7 @@ class TestCardsC(unittest.TestCase):
 
     def test_clone(self):
         """You may have this creature enter as a copy of any creature on the battlefield."""
+        raise NeedsTestWritten()
 
     def test_coal_golem(self):
         """{3}, Sacrifice this creature: Add {RRR}."""
@@ -602,9 +586,7 @@ class TestCardsC(unittest.TestCase):
         unprotected_land = self.g.battlefield('swamp')
         self.g.mana('W')
 
-        ap = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
-        ap.advance()
-        ap.resolve_ability()
+        self.g.cast_and_accept(card, host, card.abilities[0])
 
         phantasmal_terrain = self.g.card('phantasmal-terrain')
         targets = phantasmal_terrain.abilities[0].target_spec.get_targets(self.gs, phantasmal_terrain)
@@ -640,9 +622,7 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('UUUU')
         host = self.g.battlefield('savannah-lions', owner=1)
 
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
-        pipe.advance()
-        pipe.resolve_ability()
+        self.g.cast_and_accept(card, [host], card.abilities[0])
         self.assertEqual(0, host.owner_id)
 
         self.gs.pile_mgr.destroy(card)
@@ -676,6 +656,7 @@ class TestCardsC(unittest.TestCase):
     def test_copy_artifact(self):
         """You may have CA enter as a copy of any artifact on the battlefield,
         except it's an enchantment in addition to its other types."""
+        raise NeedsTestWritten()
 
     def test_coral_helm(self):
         """{3}, Discard a card at random: Target creature gets +2/+2 until end of turn."""
@@ -757,17 +738,15 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('R')
         raiders = self.g.battlefield('monss-goblin-raiders')  # 1/1
         bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
+        self.g.battlefield('serra-angel')
 
         self.g.next_turn(True)
-        self.g.combat(bears, raiders)
+        self.gs.combat_mgr.create_combat(bears)
+        self.g.validate_targeting(card, bears, True)
+
+        self.gs.combat_mgr.handle_damage_step(False)
         self.g.activate_ability(card.activated_abilities[0], bears)
         self.assertIn(bears, self.g.gy[1])
-
-        # test negative condition; cannot target a non-combatant
-        self.g.next_turn()
-        non_combatant = self.g.battlefield('serra-angel')
-        eff_spec = card.activated_abilities[0].eff_spec
-        self.assertNotIn(non_combatant, eff_spec.target_spec.get_targets(self.gs, card, eff_spec))
 
     def test_crumble(self):
         """Destroy target artifact. It can't be regenerated. That artifact's controller gains life = its MV."""
@@ -817,7 +796,7 @@ class TestCardsC(unittest.TestCase):
         self.g.activate_ability(aa, target)
         self.assertIn(target, self.g.gy[1])
         deal_1_damage_to_play_0 = self.gs.pending_choice.get_actions()[1]
-        deal_1_damage_to_play_0.play()
+        self.gs.choice_mgr.choose(deal_1_damage_to_play_0)
         self.assertEqual(19, self.gs.life[0])
 
     def test_curse_artifact(self):
@@ -826,9 +805,7 @@ class TestCardsC(unittest.TestCase):
         self.g.mana('BBBB')
         target = self.g.battlefield('sol-ring', owner=1)
 
-        pipeline = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[target])
-        pipeline.advance()
-        pipeline.resolve_ability()
+        self.g.cast_and_accept(card, target, card.abilities[0])
 
         self.g.next_turn(True)
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)

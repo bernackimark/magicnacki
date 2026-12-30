@@ -360,6 +360,7 @@ class TestCardsB(unittest.TestCase):
 
     def test_blue_elemental_blast(self):
         """Choose one - * Counter target red spell. * Destroy target red permanent."""
+        raise ValueError("Test not yet coded; logic should work")
 
     def test_blue_mana_battery(self):
         """{2}, {T}: Put a charge counter on BMB.
@@ -453,6 +454,7 @@ class TestCardsB(unittest.TestCase):
     def test_bottle_of_suleiman(self):
         """{1}, sac BOM: Flip a coin. If you win the flip, create a 5/5 colorless Djinn flying artifact creature.
         If you lose the flip, this artifact deals 5 damage to you."""
+        raise ValueError("Test not yet coded; logic should be there; use monkey patch")
 
     def test_braingeyser(self):
         """Target player draws X cards."""
@@ -577,7 +579,6 @@ class TestCardsB(unittest.TestCase):
         pipeline.resolve_ability()
         self.assertTrue(card.host is host)
         self.assertFalse(self.gs.perm_querier.can_block(blocker, host))
-
 
 
 if __name__ == '__main__':
