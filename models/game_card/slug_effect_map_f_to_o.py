@@ -57,7 +57,7 @@ from ..events_all import DiesEvent, UnblockedAttackerEvent, DamageResolvedEvent,
     ZoneChangeEvent, CanAttackQueryEvent, CanBlockQueryEvent, CanUntapAtUntapQueryEvent, LandTappedForManaEvent
 
 MAP: dict[str, list[EffSpec]] = {
-    'fallen-angel': [Activated('', Pump(2, 1, True), CF.self(),
+    'fallen-angel': [Activated('', PumpSelf(2, 1, True),
                                extra_costs=[SacCardCost(CF.your_other_creatures())])],
     'falling-star': [Spell(FallingStar(), CF.opp_creatures(), text='If a di roll is 1-5, deal 3 damage to it')],
     'false-orders': [Spell(FalseOrders(), CF.blockers(), allowed_phases=[Phase.DECLARE_BLOCKERS])],
