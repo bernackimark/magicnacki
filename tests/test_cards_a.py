@@ -395,7 +395,7 @@ class TestCardsA(unittest.TestCase):
         """{U}, {T}: Add {CCC}."""
         self.g.mana('U')
         card = self.g.battlefield('apprentice-wizard')
-        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.g.activate_ability(card.activated_abilities[0], 0, add_mana=False)
         self.assertEqual({'C': 3}, {k: v for k, v in self.gs.mana_pools[0].available_mana.items() if v})
 
     def test_arboria(self):

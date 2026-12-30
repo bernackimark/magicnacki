@@ -118,7 +118,8 @@ class TestGame:
 
         if add_mana and not x_value:
             cost = aa.eff_spec.cost.replace('T', '')
-            self.mana_for(aa.source, cost)
+            if cost:
+                self.mana_for(aa.source, cost)
 
         pipeline = AbilityPipeline(owner, self.gs, aa.source, aa.eff_spec)
 
