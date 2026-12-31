@@ -107,6 +107,10 @@ class EC:
         self.conditions.append(lambda gs, s, e: e.from_zone == Zone.BATTLEFIELD)
         return self
 
+    def hand_size_less_than(self, p_id_func: Callable, threshold: int):
+        self.conditions.append(lambda gs, s, e: len(gs.hands[p_id_func(gs, s)]) < threshold)
+        return self
+
     def hand_size_greater_than(self, p_id_func: Callable, threshold: int):
         self.conditions.append(lambda gs, s, e: len(gs.hands[p_id_func(gs, s)]) > threshold)
         return self

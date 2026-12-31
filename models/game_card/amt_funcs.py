@@ -3,8 +3,12 @@
 class AmtF:
     """Collection of static methods that return a lambda GameState, GameCard, Target: int"""
     @staticmethod
-    def t_hand_size(offset: int):
+    def t_hand_size_gt(offset: int):
         return lambda gs, s, t: len(gs.pile_mgr.hands[t]) + offset
+
+    @staticmethod
+    def t_hand_size_lt(offset: int):
+        return lambda gs, s, t: offset - len(gs.pile_mgr.hands[t])
 
     @staticmethod
     def t_mv():
