@@ -162,7 +162,7 @@ MAP: dict[str, list[EffSpec]] = {
                GenTrig(On(TapCardEvent).where(EC().card_is_host()).then(Destroy(CF.host())))],
     'blood-lust': [Spell(BloodLust(), CF.creatures())],
     'blood-moon': [Static(BloodMoon())],
-    'blood-of-the-martyr': [Triggered(BloodOfTheMartyr())],
+    'blood-of-the-martyr': [Spell(BloodOfTheMartyr())],
     'blue-elemental-blast': [Spell(CounterSpell(), CF.red_spells()), Spell(Destroy(), CF.red_permanents())],
     'blue-mana-battery': [MANA_BATTERY_ADD_CHARGE, mana_battery_add_mana('U')],
     'blue-ward': [Spell(KWAModEffect('add', KW.PROTECTION_FROM_BLUE), CF.creatures())],
