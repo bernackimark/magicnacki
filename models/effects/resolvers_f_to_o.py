@@ -94,24 +94,22 @@ class FireAndBrimstone(Resolver):
 class Fireball(Resolver):
     """This spell costs {1} more to cast for each target beyond the first.
     Fireball deals X damage divided evenly, rounded down, among any number of targets."""
-    # TODO: Declare in release notes: it's user's responsibility to ensure they have {1} to pay for each add'l target
     @Resolver.target_required
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
         t = [t] if not isinstance(t, list) else t
         target_cnt = len(t)
+        x = context.x_value
 
         if target_cnt > 1:
             mp = gs.mana_pools[source.owner_id]
-            if not mp.can_pay(str(target_cnt - 1)):
+            if not mp.can_pay(str(x + target_cnt)):
                 print(f'{source.props.name} {{{target_cnt - 1}}} cannot be paid; spell fizzles')
                 return
             mp.pay(str(target_cnt - 1))
 
-        x = context.x_value
         damage_per_target = x // target_cnt
         for tar in t:
             gs.apply_damage(source, damage_per_target, tar)
-
 
 class FrankensteinsMonster(Resolver):
     """As FM enters, exile X creatures from your gy. If you can't, put FM into in gy instead of battlefield. X >= 0.
