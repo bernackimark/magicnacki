@@ -97,17 +97,17 @@ class Fireball(Resolver):
     @Resolver.target_required
     def resolve(self, gs: GameState, source: GameCard, t: RTarget = None, context: ResContext = None) -> None:
         t = [t] if not isinstance(t, list) else t
-        target_cnt = len(t)
+        additional_target_cnt = len(t) - 1
         x = context.x_value
 
-        if target_cnt > 1:
+        if additional_target_cnt:
             mp = gs.mana_pools[source.owner_id]
-            if not mp.can_pay(str(x + target_cnt)):
-                print(f'{source.props.name} {{{target_cnt - 1}}} cannot be paid; spell fizzles')
+            if not mp.can_pay(str(additional_target_cnt)):
+                print(f'{source.props.name} {{{additional_target_cnt}}} cannot be paid; spell fizzles')
                 return
-            mp.pay(str(target_cnt - 1))
+            mp.pay(str(additional_target_cnt))
 
-        damage_per_target = x // target_cnt
+        damage_per_target = x // len(t)
         for tar in t:
             gs.apply_damage(source, damage_per_target, tar)
 
