@@ -217,7 +217,11 @@ class AbilityPipeline(Action):
     @property
     def ability_cost(self) -> str:
         """Returns the base cost without considering X"""
-        return self.source.casting_cost if self.eff_spec.is_spell else self.eff_spec.cost
+        if self.eff_spec.is_spell:
+            return self.gs.get_casting_cost(self.player_idx, self.source)
+        else:
+            return self.gs.get_activation_cost(self.player_idx, self.source, self.aa)
+        # return self.source.casting_cost if self.eff_spec.is_spell else self.eff_spec.cost
 
     @property
     def total_ability_cost(self) -> str:

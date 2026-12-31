@@ -5,7 +5,7 @@ from typing import Any, Sequence, TYPE_CHECKING
 from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.cast import CastPermanentAction, CastWithNoSpellEffect
 from models.choice_options import CO
-from models.effects.base import Activated
+from models.effects.base import Activated, ActivatedAbility
 from models.systems.choice import ChoiceManager
 from models.systems.emblem import EmblemManager
 from models.systems.priority import PriorityManager
@@ -171,8 +171,8 @@ class GameState:
         self.event_mgr.emit(event)
         return event.cost
 
-    def get_activation_cost(self, p_id: int, source: GameCard, ability: Activated) -> str:
-        event = CostQueryEvent(p_id, 'activate', source, ability.eff_spec.cost)
+    def get_activation_cost(self, p_id: int, source: GameCard, aa: ActivatedAbility) -> str:
+        event = CostQueryEvent(p_id, 'activate', source, aa.eff_spec.cost)
         self.event_mgr.emit(event)
         return event.cost
 
@@ -228,7 +228,7 @@ class GameState:
                     continue
 
             elif c.props.is_permanent and not c.spells:
-                if not self.mana_pools[self.action_on_idx].can_pay(c.casting_cost):
+                if not self.mana_pools[self.action_on_idx].can_pay(self.get_casting_cost(self.action_on_idx, c)):
                     continue
                 # its .play() will add it to the stack
                 query = CanCastQueryEvent(c, self.action_on_idx)
