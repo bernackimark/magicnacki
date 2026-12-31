@@ -684,8 +684,8 @@ class StormWorld(Listener):
 
     def on_event(self, gs: GameState, source: GameCard, event: UpkeepEvent):
         card_cnt = len(gs.pile_mgr.hands[gs.player_turn_idx])
-        if card_cnt > 4:
-            gs.apply_damage(source, card_cnt - 4, gs.player_turn_idx)
+        if card_cnt < 4:
+            gs.apply_damage(source, 4 - card_cnt, gs.player_turn_idx)
 
 class TetravusUpkeepCreate(Listener):
     """... At your upkeep, you may remove any number of +1/+1 counters from T to create that many 1/1 colorless
