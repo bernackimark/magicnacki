@@ -101,11 +101,12 @@ class KWAApplies(Listener):
     modifies = 'kwa'
 
     def __init__(self, applies_to_func: Callable, add_or_remove: str, kwa: str,
-                 condition: Callable[[GameState, GameCard], bool] = None):
+                 condition: Callable[[GameState, GameCard], bool] = None, expires: str | None = None):
         self.applies_to_func = applies_to_func
         self.add_or_remove = add_or_remove
         self.kwa_added = kwa
         self.condition = condition
+        self.expires = expires
 
     def on_event(self, gs: GameState, source: GameCard, event: ModQueryEvent) -> None:
         if self.condition and not self.condition(gs, source):
