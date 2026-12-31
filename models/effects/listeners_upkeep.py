@@ -371,11 +371,11 @@ class LandTax(Listener):
         gs.add_presentation_request(s.owner_id, PresentationReqType.SEARCH_LIBRARY, {'cards': your_basic_lands})
         basic_slug_lands = defaultdict(list)
         for c in your_basic_lands:
-            if len(basic_slug_lands.get(c.props.slug)) < 3:
+            if not basic_slug_lands.get(c.props.slug) or len(basic_slug_lands.get(c.props.slug)) < 3:
                 basic_slug_lands[c.props.slug].append(c)
         basic_lands = [c for slug, cards in basic_slug_lands.items() for c in cards]
         combo_set = {combo for r in range(1, 4) for combo in combinations(basic_lands, r)}
-        options = [CO(f"Tutor {', '.join([c for c in list(combo)])}",
+        options = [CO(f"Tutor {', '.join([c.props.name for c in list(combo)])}",
                       lambda com=combo: self.tutor_cards(gs, s.owner_id, list(com), Zone.HAND)) for combo in combo_set]
         gs.choice_mgr.queue(ChoiceAction(options, may=True))
 
