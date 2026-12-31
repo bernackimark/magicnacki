@@ -8,10 +8,13 @@ from typing import TYPE_CHECKING, Callable
 from models.choice_actions_all import ChoiceAction
 from models.choice_options import CO, copy_card
 from models.constants import KW, Zone
+from models.effects.listeners_generic import GenericEventListener
+from models.effects.listeners_mod_queries import KWAApplies
 from models.game_card.counter_tokens import PUPA, PLUS_ONE, WIND, HUNGER, DREAM, VITALITY, SCREAM, MIRE
 from models.effects.base import Listener
-from models.effects.resolvers_generic import Steal, BasePT
+from models.effects.resolvers_generic import Steal, BasePT, RemoveListener
 from models.events_all import UpkeepEvent, Event, StateBasedEvent
+from models.game_card.event_conditions import EC
 from models.game_card.modifiers import KWAMod, BasePTMod, PTMod
 from models.presentation_request import PresentationReqType
 from models.systems.phase import Phase
@@ -227,9 +230,20 @@ class ErhnamDjinn(Listener):
         targets = gs.card_filter.on_player_board(flip(s.owner_id)).non_wall_creatures().result()
         if not targets:
             return
-        kwa_mod = KWAMod(s=s, item=KW.FORESTWALK)
-        options = [CO(f'Give Forestwalk to {t}', lambda tar=t: tar.modifiers.append(kwa_mod)) for t in targets]
+        # kwa_mod = KWAMod(s=s, item=KW.FORESTWALK)
+        # options = [CO(f'Give Forestwalk to {t}', lambda tar=t: tar.modifiers.append(kwa_mod)) for t in targets]
+        options = [CO(f'Give Forestwalk to {t}', lambda tar=t: self._grant_forestwalk(gs, tar, s)) for t in targets]
         gs.choice_mgr.queue(ChoiceAction(options))
+
+    @staticmethod
+    def _grant_forestwalk(gs: GameState, c: GameCard, source: GameCard):
+        listener = KWAApplies(lambda gs, s: c, add_or_remove='add', kwa=KW.FORESTWALK, expires='PERPETUAL')
+        gs.event_mgr.register(listener, source)
+
+        revoking_listener = GenericEventListener(UpkeepEvent, [EC().is_your_turn()], RemoveListener(listener),
+                                                 modifier=None, t_func=lambda gs, source, UpkeepEvent: c,
+                                                 expires='PERPETUAL')
+        gs.event_mgr.register(revoking_listener, source)
 
 class ErosionUpkeep(Listener):
     """At upkeep of enchanted land's controller, destroy that land unless that player pays {1} or 1 life."""
