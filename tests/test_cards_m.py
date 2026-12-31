@@ -7,6 +7,7 @@ from models.constants import KW
 from models.cost import ExileCardCost, SacCardCost
 from models.events_all import UpkeepEvent, StateBasedEvent, DrawStepEvent, AttackEvent
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import ManaUsageRestriction
 from tests.setup_helpers import TestGame
 
 class TestCardsM(unittest.TestCase):
@@ -190,7 +191,7 @@ class TestCardsM(unittest.TestCase):
 
     def test_marble_priest(self):
         """All Walls able to block this creature do so. Prevent all combat damage that would be dealt to MP by Walls."""
-        raise ValueError("This will fail until I resolve infinite recursion with Lure as an example")
+        raise RecursionError("This will fail until I resolve infinite recursion with Lure as an example")
 
     def test_marsh_gas(self):
         """All creatures get -2/-0 until end of turn."""
@@ -315,6 +316,8 @@ class TestCardsM(unittest.TestCase):
         add_mana = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(add_mana)
         self.assertEqual(2, sum(self.gs.mana_pools[0].available_mana.values()))
+
+        raise ManaUsageRestriction()
 
     def test_mightstone(self):
         """Attacking creatures get +1/+0."""
@@ -445,7 +448,7 @@ class TestCardsM(unittest.TestCase):
 
     def test_mishras_workshop(self):
         """{T}: Add {CCC}. Spend this mana only to cast artifact spells."""
-        raise NotImplementedError("Restricted Mana Usage")
+        raise ManaUsageRestriction()
 
     def test_moat(self):
         """Creatures without flying can't attack."""

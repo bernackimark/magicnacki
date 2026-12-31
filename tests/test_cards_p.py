@@ -7,6 +7,8 @@ from models.constants import KW
 from models.cost import SacCardCost
 from models.game_card.counter_tokens import PLUS_ONE
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import ListenerRegistrationOutsideOfBattlefield, OneOffError, SequencingIssue, \
+    TargetingMultipleAbilityPipelinePrematureToFinish
 from tests.setup_helpers import TestGame
 
 class TestCardsP(unittest.TestCase):
@@ -271,7 +273,7 @@ class TestCardsP(unittest.TestCase):
     def test_power_artifact(self):
         """Host's activated abilities cost {2} less to activate. This effect can't reduce that cost to < one mana"""
 
-        raise NotImplementedError("AbilityPipeline.ability_cost only considers casting not acitvation")
+        raise OneOffError("AbilityPipeline.ability_cost only considers casting not activation")
 
         card = self.g.hand('power-artifact')
         i1 = self.g.battlefield('island')
@@ -348,7 +350,8 @@ class TestCardsP(unittest.TestCase):
         """At each player's upkeep, PS deals X damage to that player;
         X = untapped land count they controlled at the beginning of this turn."""
 
-        raise ValueError("Need to store the count on untapped lands at turn begin; a listener that adds info to card?")
+        raise OneOffError("Need to store the count on untapped lands at turn begin; a listener that adds info to card?;"
+                          "How is rasputin-dreamweaver storing its point-in-time snapshot?")
 
         self.g.battlefield('power-surge')
         l1 = self.g.battlefield('island')
@@ -555,14 +558,14 @@ class TestCardsP(unittest.TestCase):
 
     def test_psychic_purge(self):
         """... When a spell or ability an opp controls causes you to discard this card, that player loses 5 life."""
-        # TODO: this card needs to be registered upon entry to hand and de-registered upon exit from hand
+        raise ListenerRegistrationOutsideOfBattlefield("Register upon entry to hand")
+
         # card = self.g.hand('psychic-purge')
         # spell_card = self.g.hand('wheel-of-fortune', owner=1)
         # self.g.mana('RRRRRR', owner=1)
         # pipeline = self.g.begin_cast(spell_card)
         # AcceptAction(0, self.gs).play()
         # self.assertEqual(15, self.gs.life[1])
-        raise ValueError()
 
     def test_psychic_venom(self):
         """Enchant land Whenever enchanted land becomes tapped, this Aura deals 2 damage to that land's controller."""
@@ -579,7 +582,12 @@ class TestCardsP(unittest.TestCase):
         host = self.g.battlefield('grizzly-bears')
         self.g.cast_and_accept(card, host)
         self.assertTrue(self.gs.mana_pools[0].available_mana['U'] >= 3)
+
         self.gs.pile_mgr.destroy(host)
+
+        if host not in self.gs.hands[0]:
+            raise OneOffError("Host is in graveyard, not bounced")
+
         bounce_aura = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(bounce_aura)
         self.assertIn(host, self.gs.hands[0])
@@ -629,8 +637,7 @@ class TestCardsP(unittest.TestCase):
     def test_pyrotechnics(self):
         """Pyrotechnics deals 4 damage divided as you choose among any number of targets."""
 
-        raise ValueError("After 1st target selected, it re-enters .advance() and since the ability doesn't NEED "
-                         "more targets, it finishes instead of asking for more targets")
+        raise TargetingMultipleAbilityPipelinePrematureToFinish()
 
         card = self.g.hand('pyrotechnics')
         bears = self.g.battlefield('grizzly-bears', owner=1)

@@ -6,6 +6,7 @@ from models.cost import SacCardCost, RemoveCounterCost
 from models.events_all import StateBasedEvent
 from models.game_card.counter_tokens import CARRION
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import OneOffError
 from tests.setup_helpers import TestGame
 
 class TestCardsO(unittest.TestCase):
@@ -161,6 +162,11 @@ class TestCardsO(unittest.TestCase):
 
         self.g.next_turn()
         self.assertEqual((card.props.power, card.props.toughness), (card.power, card.toughness))
+
+    def test_oubliette(self):
+        """When O ETB, target creature phases out until O LTB. Tap that creature as it phases in this way.
+        (Auras and Equipment phase out with it. While permanents are phased out, treat as though they don't exist.)"""
+        raise OneOffError()
 
 
 if __name__ == '__main__':

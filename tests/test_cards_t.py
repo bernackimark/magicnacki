@@ -5,6 +5,7 @@ from models.cost import SacCardCost, CostResult
 from models.game_card.counter_tokens import HATCHLING, STUN, PLUS_ONE
 from models.events_all import CastResolvedEvent, UpkeepEvent, CombatEndEvent, StateBasedEvent
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import OneOffError
 from tests.setup_helpers import TestGame
 
 
@@ -46,6 +47,9 @@ class TestCardsT(unittest.TestCase):
 
         # two targets remain: merfolk & wolves; choose merfolk;
         # at upkeep, merfolk dies, takkle is auto-attached to wolves (the sole remaining target)
+        if not self.gs.pending_choice:
+            raise OneOffError()
+
         attach_to_merfolk = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(attach_to_merfolk)
         self.assertIs(merfolk, card.host)
@@ -74,6 +78,11 @@ class TestCardsT(unittest.TestCase):
     def test_tangle_kelp(self):
         """When this TK ETB, tap host.
         Host doesn't untap during its untap step if it attacked during host's last turn."""
+
+    def test_tatanias_song(self):
+        """Each non-creature artifact loses all abilities & becomes an artifact creature w PT=MV.
+        When TS LTB, this effect continues until end of turn."""
+        raise OneOffError()
 
     def test_tawnoss_coffin(self):
         """You may choose not to untap TC during your untap step.

@@ -5,6 +5,7 @@ from models.cost import SacCardCost
 from models.events_all import AttackEvent
 from models.systems.phase import Phase
 from models.constants import KW
+from tests.exceptions_for_tests import TargetingMultipleAbilityPipelinePrematureToFinish
 from tests.setup_helpers import TestGame
 
 class TestCardsH(unittest.TestCase):
@@ -116,6 +117,9 @@ class TestCardsH(unittest.TestCase):
         pipe = AbilityPipeline(0, self.gs, card, card.abilities[0])
         pipe.advance()
         add_bears = self.gs.pending_choice.get_actions()[0]
+
+        raise TargetingMultipleAbilityPipelinePrematureToFinish()
+
         self.gs.choice_mgr.choose(add_bears)
         """This target spec has an unlimited count, so choosing the 1st target shouldn't drive the spell to resolution; 
         AbilityPipeline .advance() & .needs_targets could use a re-write"""

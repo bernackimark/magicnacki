@@ -704,6 +704,16 @@ class TestCardsC(unittest.TestCase):
         self.g.resolve_stack()
         self.assertIn(ring, self.g.gy[1])
 
+    def test_creature_bond(self):
+        """When host dies, this Aura deals damage equal to that creature's toughness to the creature's controller."""
+        card = self.g.hand('creature-bond', owner=1)
+        host = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
+        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.gs.pile_mgr.destroy(host)
+        self.assertEqual(self.gs.life[0], 19)
+
     def test_crevasse(self):
         """Creatures with mountainwalk can be blocked as though they didn't have mountainwalk."""
         card = self.g.battlefield('crevasse')
@@ -717,16 +727,6 @@ class TestCardsC(unittest.TestCase):
 
         self.gs.pile_mgr.destroy(card)
         self.assertFalse(self.gs.perm_querier.can_block(blocker, attacker))
-
-    def test_creature_bond(self):
-        """When host dies, this Aura deals damage equal to that creature's toughness to the creature's controller."""
-        card = self.g.hand('creature-bond', owner=1)
-        host = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
-        pipe = AbilityPipeline(0, self.gs, card, card.abilities[0], targets=[host])
-        pipe.advance()
-        pipe.resolve_ability()
-        self.gs.pile_mgr.destroy(host)
-        self.assertEqual(self.gs.life[0], 19)
 
     def test_crimson_manticore(self):
         """Flying {R}, {T}: This creature deals 1 damage to target attacking or blocking creature."""

@@ -7,6 +7,7 @@ from models.events_all import EndStepEvent, CombatEndEvent
 from models.game_card.counter_tokens import STUN, CHARGE
 from models.systems.phase import Phase
 from models.constants import Zone, KW
+from tests.exceptions_for_tests import StunCounterIssue, IdentityIssue, PermissionIssue, OneOffError
 from tests.setup_helpers import TestGame
 
 class TestCardsG(unittest.TestCase):
@@ -345,7 +346,11 @@ class TestCardsG(unittest.TestCase):
 
         self.g.next_turn()
         self.assertEqual(Phase.UNTAP, self.gs.phase_mgr.phase)
-        self.assertTrue(wolves.is_tapped, "Something is wrong with removing stun counters in phase manager")
+
+        if not wolves.is_tapped:
+            raise StunCounterIssue()
+
+        self.assertTrue(wolves.is_tapped)
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         self.assertEqual(0, wolves.counters.get_count(STUN))
 
@@ -414,6 +419,12 @@ class TestCardsG(unittest.TestCase):
         self.assertIn(angel, self.gs.boards[1])
         self.assertIn(attacker, self.g.gy[1])
 
+    def test_goblin_artisans(self):
+        """You may tap GA as you cast an artifact.
+        {T}: Flip a coin. win = draw a card. lose = counter target artifact spell you control that isn't the target of
+        an ability from another creature named GA."""
+        raise OneOffError("run test_priority.py the see the problem")
+
     def test_goblin_balloon_brigade(self):
         """{R}: This creature gains flying until end of turn."""
         card = self.g.battlefield('goblin-balloon-brigade')
@@ -435,6 +446,10 @@ class TestCardsG(unittest.TestCase):
 
         terrain = self.g.hand('phantasmal-terrain')
         self.g.cast_and_accept(terrain, host, terrain.abilities[0])
+
+        if (goblin.power, goblin.toughness) != (1, 1):
+            raise IdentityIssue("phantasmal-terrain isn't actually making the mountain not a basic mountain")
+
         self.assertEqual((1, 1), (goblin.power, goblin.toughness))
 
     def test_goblin_caves_host_becomes_basic_mountain(self):
@@ -447,6 +462,10 @@ class TestCardsG(unittest.TestCase):
         self.assertEqual((1, 1), (goblin.power, goblin.toughness))
 
         self.g.battlefield('blood-moon')  # all non-basic lands become mountains
+
+        if (goblin.power, goblin.toughness) != (1, 3):
+            raise IdentityIssue("blood-moon isn't actually making maze a basic mountain")
+
         self.assertEqual((1, 3), (goblin.power, goblin.toughness))
 
     def test_goblin_digging_team(self):
@@ -681,7 +700,7 @@ class TestCardsG(unittest.TestCase):
 
         self.g.cast_and_accept(card, 0, x_value=1)
 
-        self.g.cast_and_accept(bolt, 1, bolt.abilities[0], 1)
+        self.g.cast_and_accept(bolt, 0, bolt.abilities[0], 1)
         self.assertEqual(18, self.gs.life[0])
 
         pipe2 = self.gs.get_player_emblems(0)[0]
@@ -697,7 +716,6 @@ class TestCardsG(unittest.TestCase):
     def test_guardian_beast(self):
         """As long as GB is untapped, noncreature artifacts you control can't be enchanted, they have indestructible, &
         other players can't gain control of them. This effect doesn't remove Auras already attached."""
-        # TODO: other players can't gain control of them
         card = self.g.battlefield('guardian-beast')
         protected = self.g.battlefield('sol-ring')
         artifact_destroyer = self.g.hand('disenchant')
@@ -714,6 +732,8 @@ class TestCardsG(unittest.TestCase):
         destroy_pipeline.advance()
         destroy_pipeline.resolve_ability()
         self.assertIn(protected, self.gs.boards[0])
+
+        raise PermissionIssue("needs something like can_steal()")
 
     def test_gwendlyn_di_corci(self):
         """{T}: Target player discards a card at random. Activate only during your turn."""

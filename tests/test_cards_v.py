@@ -4,6 +4,7 @@ from models.actions.ability_pipeline import AbilityPipeline
 from models.game_card.counter_tokens import STUN
 from models.events_all import CastResolvedEvent, CombatEndEvent
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import OneOffError, DualLand
 from tests.setup_helpers import TestGame
 
 
@@ -87,8 +88,13 @@ class TestCardsV(unittest.TestCase):
         self.g.battlefield('savannah-lions')  # 2/1
 
         self.g.cast_and_accept(card, None, card.abilities[1])
-        self.assertTrue(self.g.card_has_a_registered_listener(card),
-                        "Because VD is going to the gy and getting resurrected; its listener ain't registering")
+
+        if not self.g.card_has_a_registered_listener(card):
+            raise OneOffError("Because VD is going to the gy and getting resurrected; its listener ain't registering; "
+                              "There was a recent other card (?nameless-race?shapeshifter? where "
+                              "I temp gave it 1 toughness, follow that pattern")
+
+        self.assertTrue(self.g.card_has_a_registered_listener(card))
 
         copy_bears = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(copy_bears)
@@ -139,12 +145,13 @@ class TestCardsV(unittest.TestCase):
 
     def test_volcanic_island(self):
         """u003ciu003e({T}: Add {U} or {R}.)u003c/iu003e"""
+        raise DualLand()
 
     def test_voodoo_doll(self):
         """At your upkeep, put a pin counter on VD.
         At your end step, if VD is untapped, destroy VD and it deals damage to you = of pin ctr count on it.
         {XX}, {T}: VD deals damage = pin ctr count on it to any target. X = pin counters on this artifact."""
-
+        raise OneOffError("[* It needs to know that it's paying Pins & not mana]")
 
 if __name__ == '__main__':
     unittest.main()

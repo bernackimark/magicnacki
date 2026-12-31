@@ -8,7 +8,7 @@ from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
 from models.constants import Zone, KW
 from tests.exceptions_for_tests import NeedsTestWritten, ConvertGenericDefinitionToDedicatedEffect, DuplicateRun, \
-    CombosToBecomeSuccessiveTargeting
+    CombosToBecomeSuccessiveTargeting, ManaUsageRestriction, OneOffError, LKIError
 from tests.setup_helpers import TestGame
 
 
@@ -327,9 +327,13 @@ class TestCardsD(unittest.TestCase):
 
         self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
         self.gs.action_on_idx = 0
+
+        if len([a for a in self.gs.get_available_actions(0)
+                                 if hasattr(a, 'description') and 'Activate ability for Desert' in a.description]) != 2:
+            raise OneOffError("There is currently no way to set & phase at COMBAT_END w/o auto-prog to SECOND_MAIN")
+
         self.assertEqual(2, len([a for a in self.gs.get_available_actions(0)
-                                 if hasattr(a, 'description') and 'Activate ability for Desert' in a.description]),
-                         "There is currently no way to set & phase at COMBAT_END w/o auto-prog to SECOND_MAIN")
+                                 if hasattr(a, 'description') and 'Activate ability for Desert' in a.description]))
 
     def test_desert_twister(self):
         """Destroy target permanent."""
@@ -406,8 +410,11 @@ class TestCardsD(unittest.TestCase):
                                selected_extra_costs=[SacCardCost(selected_card=creature)])
         pipe.advance()
         pipe.resolve_ability()
-        self.assertEqual(24, self.gs.life[0],
-                         "Fails because LKI only captures auras & is only used in .destroy(), not .sacrifice()")
+
+        if self.gs.life[0] != 24:
+            raise LKIError("Fails because LKI only captures auras & is only used in .destroy(), not .sacrifice()")
+
+        self.assertEqual(24, self.gs.life[0])
 
     def test_dingus_egg(self):
         """Whenever a land is put into a graveyard from the battlefield, DE deals 2 damage to that land's controller."""
@@ -573,6 +580,8 @@ class TestCardsD(unittest.TestCase):
         self.g.cast_and_accept(card_2, bears, x_value=4)
         self.assertIn(bears, self.g.gy[1])
         self.assertEqual([23, 19], self.gs.life)
+
+        raise ManaUsageRestriction()
 
     def test_drain_power_simple(self):
         """Opp activates a mana ability of each land they control.

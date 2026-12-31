@@ -9,6 +9,7 @@ from models.effects.resolvers_p_to_z import Sindbad
 from models.events_all import StateBasedEvent, EndStepEvent, BlockEvent
 from models.game_card.counter_tokens import CORPSE, PLUS_ONE
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import OneOffError, AurasLTBShouldBeRemovedFromHostAurasList, DuplicateRun
 from tests.setup_helpers import TestGame
 
 
@@ -115,6 +116,10 @@ class TestCardsS(unittest.TestCase):
         self.g.activate_ability(card.activated_abilities[0], aura)
         self.assertIn(aura, self.g.gy[0])
         self.assertFalse(aura.host is swamp)
+
+        if aura in swamp.auras:
+            raise AurasLTBShouldBeRemovedFromHostAurasList("aura is still in swamp.auras")
+
         self.assertFalse(aura in swamp.auras)
 
     def test_savannah(self):
@@ -308,6 +313,10 @@ class TestCardsS(unittest.TestCase):
         self.g.cast_and_accept(bolt, blocker, bolt.abilities[0])
 
         self.assertIn(blocker, self.g.gy[1])
+
+        if card.counters.get_count(PLUS_ONE) > 1:
+            raise DuplicateRun()
+
         self.assertEqual(1, card.counters.get_count(PLUS_ONE))
 
     def test_sentinel(self):
@@ -454,8 +463,8 @@ class TestCardsS(unittest.TestCase):
     def test_silhouette(self):
         """Choose target creature. If a spell or ability that targets that creature would cause a source
         to deal damage to that creature EOT, prevent that damage."""
-        raise NotImplementedError("This requires the damage target to know that the source card/ability/effect is "
-                                  "explicitly targeting it.")
+        raise OneOffError("This requires the damage target to know that the source card/ability/effect is "
+                          "explicitly targeting it.")
 
     def test_simulacrum(self):
         """You gain life = damage dealt to you EOT.
@@ -562,15 +571,51 @@ class TestCardsS(unittest.TestCase):
 
     def test_smoke(self):
         """Players can't untap more than one creature during their untap steps."""
+        card = self.g.battlefield('smoke')
+        c1 = self.g.battlefield('grizzly-bears')
+        c2 = self.g.battlefield('scryb-sprites')
+        c1.tap()
+        c2.tap()
+
+        self.g.next_turn()
+        raise OneOffError("The Effect is dumb; it just untaps the first creature it encounters")
 
     def test_sol_ring(self):
         """{T}: Add {CC}."""
+        card = self.g.battlefield('sol-ring')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(2, self.gs.mana_pools[0].available_mana['C'])
 
     def test_solkanar_the_swamp_king(self):
         """Whenever a player casts a black spell, you gain 1 life."""
+        card = self.g.battlefield('solkanar-the-swamp-king')
+
+        your_black = self.g.hand('hypnotic-specter')
+        self.g.cast_and_accept(your_black)
+        self.assertEqual([21, 20], self.gs.life)
+
+        non = self.g.hand('giant-growth')
+        self.g.cast_and_accept(non, your_black)
+        self.assertEqual([21, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        opp_black = self.g.hand('dark-ritual', owner=1)
+        self.g.cast_and_accept(opp_black, owner=1)
+        self.assertEqual([22, 20], self.gs.life)
 
     def test_sorceress_queen(self):
         """{T}: Target creature other than this creature has base power and toughness 0/2 until end of turn."""
+        card = self.g.battlefield('sorceress-queen')
+        bears = self.g.battlefield('grizzly-bears')  # 2/2
+        aura = self.g.hand('holy-strength')  # +1/+2
+        self.g.cast_and_accept(aura, bears)
+        wolves = self.g.battlefield('tundra-wolves', owner=1)
+
+        self.g.validate_targeting(card, [bears, wolves], True)
+
+        self.g.activate_ability(card.activated_abilities[0], bears)
+        self.assertEqual((1, 4), (bears.power, bears.toughness))
 
     def test_sorrows_path_blockers_can_swap(self):
         """{T}: Choose two target blocking creatures controlled by opp. If each of those creatures could block the
@@ -592,7 +637,12 @@ class TestCardsS(unittest.TestCase):
         self.g.activate_ability(card.activated_abilities[0], [b1, b2])
 
         self.gs.combat_mgr.handle_damage_step(False)
-        self.assertIn(a1, self.g.gy[0], "Sorrow's Path swap failed; see SorrowsPath()")
+
+        if a1 not in self.g.gy[0]:
+            raise OneOffError("[* see resolvers.SorrowsPath() ..."
+                              "CanBlockRule(BaseRule), a card already blocking gets permission = False]")
+
+        self.assertIn(a1, self.g.gy[0])
         self.assertNotIn(a2, self.g.gy[0])
 
     def test_sorrows_path_blockers_cannot_swap(self):
@@ -643,17 +693,14 @@ class TestCardsS(unittest.TestCase):
     def test_spectral_cloak(self):
         """Enchanted creature has shroud as long as it's untapped. (It can't be the target of spells or abilities.)"""
         creature = self.g.battlefield('giant-spider')  # 4/4
-        self.g.mana('RRR')
         bolt = self.g.hand('lightning-bolt')
-        pipeline = AbilityPipeline(0, self.gs, bolt, bolt.abilities[0])
-        pipeline.advance()
-        self.assertIn(creature, [a.target for a in self.gs.pending_choice.get_actions()])
+
+        self.g.validate_targeting(bolt, [creature, 0, 1])
 
         spectral_cloak = self.g.battlefield('spectral-cloak')
         self.g.attach(spectral_cloak, creature)
-        pipeline = AbilityPipeline(0, self.gs, bolt, bolt.abilities[0])
-        pipeline.advance()
-        self.assertNotIn(creature, self.gs.pending_choice.targets)
+
+        self.g.validate_targeting(bolt, [0, 1])
 
     def test_spell_blast(self):
         """Counter target spell with mana value X. (For example, if that spell's mana cost is {3UU}, X is 5.)"""
@@ -666,6 +713,7 @@ class TestCardsS(unittest.TestCase):
         self.g.next_turn(True)
         self.gs.action_stack.push(CastPermanentAction(1, self.gs, large_card), self.gs)
         self.assertEqual(0, self.gs.action_on_idx)
+        print('A', self.gs.available_actions_from_hand())
         self.assertFalse(any(a.source is card for a in self.gs.available_actions_from_hand()))
         self.gs.action_stack.clear_()
 
@@ -676,6 +724,17 @@ class TestCardsS(unittest.TestCase):
 
     def test_spinal_villain(self):
         """{T}: Destroy target blue creature."""
+        card = self.g.battlefield('spinal-villain')
+        merfolk = self.g.battlefield('merfolk-assassin')
+        self.g.battlefield('sunken-city')
+        self.g.battlefield('grizzly-bears')
+        opp_blue = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
+
+        self.g.validate_targeting(card, [merfolk, opp_blue], True)
+
+        self.g.activate_ability(card.activated_abilities[0], opp_blue)
+        self.assertTrue(card.is_tapped)
+        self.assertIn(opp_blue, self.g.gy[1])
 
     def test_spirit_link(self):
         """Whenever enchanted creature deals damage, you gain that much life"""
@@ -695,6 +754,20 @@ class TestCardsS(unittest.TestCase):
 
     def test_spiritual_sanctuary(self):
         """At the beginning of each player's upkeep, if that player controls a Plains, they gain 1 life."""
+        card = self.g.battlefield('spiritual-sanctuary')
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 20], self.gs.life)
+
+        self.g.next_turn(True)
+        self.g.battlefield('scrubland', owner=1)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 21], self.gs.life)
+
+        self.g.next_turn(True)
+        self.g.battlefield('savannah')
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([21, 21], self.gs.life)
 
     def test_spitting_slug_is_blocked(self):
         """Whenever SS is blocked, {1G} to grant SS first strike EOT, else each blocker gains first strike EOT"""
@@ -718,6 +791,13 @@ class TestCardsS(unittest.TestCase):
 
     def test_staff_of_zegon(self):
         """{3}, {T}: Target creature gets -2/-0 until end of turn."""
+        card = self.g.battlefield('staff-of-zegon')
+        target = self.g.battlefield('grizzly-bears')
+        self.g.activate_ability(card.activated_abilities[0], target)
+        self.assertEqual((0, 2), (target.power, target.toughness))
+
+        self.g.next_turn()
+        self.assertEqual((2, 2), (target.power, target.toughness))
 
     def test_standing_stones(self):
         """{1}, {T}, Pay 1 life: Add one mana of any color."""

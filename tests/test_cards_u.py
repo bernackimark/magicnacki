@@ -26,9 +26,9 @@ class TestCardsU(unittest.TestCase):
 
     def test_unstable_mutation(self):
         """Host gets +3/+3. At host's upkeep, put a -1/-1 counter on host."""
-        card = self.g.battlefield('unstable-mutation')
+        card = self.g.hand('unstable-mutation')
         host = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
-        self.g.cast_and_accept(card, host, card.abilities[1])
+        self.g.cast_and_accept(card, host)
         self.assertEqual(4, host.power)
 
         self.g.next_turn()
@@ -60,8 +60,8 @@ class TestCardsU(unittest.TestCase):
         """Whenever an artifact you control is put into a graveyard from the battlefield,
         if it wasn't sacrificed, you may pay {3} to draw a card"""
         card = self.g.battlefield('urzas-miter')
-        self.gs.event_mgr.register(card.abilities[0].effect, card)
         artifact = self.g.battlefield('sol-ring')
+        self.g.mana('WWW')
         self.gs.pile_mgr.destroy(artifact)
         self.assertTrue(any(a.description.startswith('Pay ') for a in self.gs.pending_choice.get_actions()))
 

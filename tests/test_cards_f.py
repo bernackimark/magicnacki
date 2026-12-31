@@ -8,7 +8,7 @@ from models.cost import SacCardCost
 from models.game_card.counter_tokens import HUNGER
 from models.events_all import UpkeepEvent
 from models.systems.phase import Phase
-from tests.exceptions_for_tests import NeedsTestWritten
+from tests.exceptions_for_tests import NeedsTestWritten, SequencingIssue, OneOffError
 from tests.setup_helpers import TestGame
 
 
@@ -267,7 +267,7 @@ class TestCardsF(unittest.TestCase):
         bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
         lions = self.g.battlefield('savannah-lions', owner=1)  # 2/1
 
-        self.g.cast_and_accept(card, [bears, lions], x_value=4)
+        self.g.cast_and_accept(card, [bears, lions], x_value=4, add_lots_of_mana=False)
         self.assertIn(lions, self.g.gy[1])
         self.assertIn(bears, self.g.gy[1])
         self.assertEqual(0, len(self.gs.card_filter.on_player_board(0).untapped().mountains().result()))
@@ -275,13 +275,13 @@ class TestCardsF(unittest.TestCase):
     def test_fireball_couldnt_pay_the_1_extra(self):
         """This spell costs {1} more to cast for each target beyond the first.
         F deals X damage divided evenly, rounded down, among any number of targets."""
-        # Casting uses the R and x=4, tapping all lands; since there is no mana to pay the extra {1}; spell fizzles
         card = self.g.hand('fireball')  # XR
         self.g.mana('R' * 5)
         bears = self.g.battlefield('grizzly-bears', owner=1)  # 2/2
         lions = self.g.battlefield('savannah-lions', owner=1)  # 2/1
 
-        self.g.cast_and_accept(card, [bears, lions], x_value=4)
+        # X=4 & taps all lands; there is no mana to pay the extra {1} for the 2nd target; spell fizzles
+        self.g.cast_and_accept(card, [bears, lions], x_value=4, add_lots_of_mana=False)
         self.assertNotIn(lions, self.g.gy[1])
         self.assertNotIn(bears, self.g.gy[1])
         self.assertEqual(0, len(self.gs.card_filter.on_player_board(0).untapped().mountains().result()))
@@ -444,11 +444,14 @@ class TestCardsF(unittest.TestCase):
 
         destroy_and_forego = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(destroy_and_forego)
-        self.assertEqual([20, 20], self.gs.life,
-                         "phase.py CombatDamagePhase emits the event; "
-                         "listeners_combat.py FloralSpuzzem correctly presents the choice to the user; "
-                         "but CombatDamagePhase.on_enter() completes & assigns the damage before user selects the "
-                         "callback in FloralSpuzzem")
+
+        if self.gs.life != [20, 20]:
+            raise SequencingIssue("phase.py CombatDamagePhase emits the event; "
+                                  "listeners_combat.py FloralSpuzzem correctly presents the choice to the user; "
+                                  "but CombatDamagePhase.on_enter() completes & assigns the damage before user "
+                                  "selects the callback in FloralSpuzzem")
+
+        self.assertEqual([20, 20], self.gs.life)
 
         self.assertIn(opp_art, self.g.gy[1])
         self.assertIn(your_art, self.gs.boards[0])
@@ -580,6 +583,11 @@ class TestCardsF(unittest.TestCase):
         sac_fa = self.gs.pending_choice.get_actions()[1]
         sac_fa.play()
         self.assertIn(card, self.g.gy[0])
+
+    def test_fork(self):
+        """Copy target instant or sorcery spell, except the copy is red. You may choose new targets for the copy."""
+        raise OneOffError("[* in resolve(): look-up the slug's Triggered on CastResolvedEvent effect; "
+                          "go to BeginTargeting, auto-resolve somehow]")
 
     def test_fountain_of_youth(self):
         """{2}, {T}: You gain 1 life."""

@@ -200,12 +200,20 @@ class TestCardsK(unittest.TestCase):
         # TODO: aura is already sent to graveyard upon its host being destroyed, just like creature-bond
         card = self.g.hand('kudzu')
         target = self.g.battlefield('island', owner=1)
-        other_target_1 = self.g.battlefield('swamp', owner=1)
-        other_target_2 = self.g.battlefield('plains', owner=1)
-        self.g.cast_and_accept(card, target, card.abilities[1])
+        swamp = self.g.battlefield('swamp')
+        self.g.battlefield('plains', owner=1)
+
+        self.gs.mana_pools[0].add_floating('G', 3)
+        self.g.cast_and_accept(card, target, card.abilities[0], add_lots_of_mana=False)
         target.tap()
         self.assertIn(target, self.g.gy[1])
-        print(self.gs.pending_choice)
+
+        self.assertEqual(2, len(self.gs.pending_choice.get_actions()))  # can attach to either swamp or plains
+        attach_to_swamp = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(attach_to_swamp)
+        self.assertIs(card.host, swamp)
+        self.assertIn(card, swamp.auras)
+        self.assertIsNone(self.gs.pending_choice)
 
 
 if __name__ == '__main__':

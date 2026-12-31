@@ -6,6 +6,7 @@ from models.constants import KW
 from models.cost import ExileCardCost
 from models.events_all import EndStepEvent
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import ListenerRegistrationOutsideOfBattlefield, ManaError, OneOffError
 from tests.setup_helpers import TestGame
 
 class TestCardsN(unittest.TestCase):
@@ -129,7 +130,6 @@ class TestCardsN(unittest.TestCase):
 
     def test_nether_shadow(self):
         """At your upkeep, if NS is in your gy w >=3 creatures above it, you may put this card onto the battlefield"""
-        # TODO: WARNING: if this card never goes to the battlefield, its Listener is never registered
         card = self.g.battlefield('nether-shadow')
         self.gs.pile_mgr.destroy(card)
         self.g.graveyard('ornithopter')
@@ -146,6 +146,8 @@ class TestCardsN(unittest.TestCase):
         reanimate_nether_shadow = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(reanimate_nether_shadow)
         self.assertIn(card, self.gs.boards[0])
+
+        raise ListenerRegistrationOutsideOfBattlefield("If NS never ETB, listener is never registered")
 
     def test_nether_void(self):
         """Whenever a player casts a spell, counter it unless that player pays {3}"""
@@ -267,8 +269,8 @@ class TestCardsN(unittest.TestCase):
 
         self.gs.action_on_idx = 0
         print(self.gs.available_actions_from_hand())
-        raise ValueError("Fails in GameState line 252 (self.mana_pools[self.action_on_idx].can_pay(c.casting_cost)), "
-                         "which probably nevers queries for mana produced")
+        raise ManaError("Fails in GameState line 252 (self.mana_pools[self.action_on_idx].can_pay(c.casting_cost)), "
+                        "which probably nevers queries for mana produced")
 
     def test_northern_paladin(self):
         """{WW}, {T}: Destroy target black permanent."""
@@ -285,7 +287,7 @@ class TestCardsN(unittest.TestCase):
     def test_nova_pentacle(self):
         """{3}, {T}: The next time a source of your choice would deal damage to you this turn,
         that damage is dealt to target creature of an opponent's choice instead"""
-        [h.clear() for h in self.gs.hands]
+        self.g.clear_hands()
         card = self.g.battlefield('nova-pentacle')
         aa = card.activated_abilities[0]
         self.g.mana('WWW')
@@ -297,22 +299,27 @@ class TestCardsN(unittest.TestCase):
         bolt_pipeline = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[0])
         bolt_pipeline.advance()
 
-        nova_pipeline = AbilityPipeline(0, self.gs, card, aa.eff_spec, targets=[bolt_pipeline])
+        # creates a listener for DamageProposedEvent where the source is the target source
+        ## (do I instead need to seek out in-flight DameProposedEvents?
+        nova_pipeline = AbilityPipeline(0, self.gs, card, aa.eff_spec,
+                                        targets=[bolt_pipeline])  # doesn't this need to be the AbilityItem on stack?
         nova_pipeline.advance()
         nova_pipeline.resolve_ability()
         self.assertTrue(self.g.card_has_a_registered_listener(card))
 
         # The Listener is created, listening to DamageProposedEvent ...
         # however: that event has already been emitted; we don't trigger DamageProposedEvent a second time,
+        #### Is that true?  bolt_pipeline.advance() creates DamageProposedEvent??
         # so NovaPentacle's on_event(DamageProposedEvent) is never called ...
         # This isn't specific to this Effect its true for any Listener so ...
         # Create this test again in a generic test script
 
         bolt_pipeline.resolve_ability()
+
+        raise OneOffError()
+
         self.assertIn(random_creature, self.g.gy[1])
         self.assertEqual([20, 20], self.gs.life)
-
-        raise ValueError()
 
 
 if __name__ == '__main__':

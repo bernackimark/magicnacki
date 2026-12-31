@@ -7,6 +7,7 @@ from models.cost import DiscardACard, SacCardCost, SacSelfCost
 from models.game_card.card_filter_funcs import CF
 from models.game_card.counter_tokens import MINUS_ZERO_ONE, MATRIX, VITALITY
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import CombosToBecomeSuccessiveTargeting
 from tests.setup_helpers import TestGame
 
 class TestCardsL(unittest.TestCase):
@@ -81,10 +82,8 @@ class TestCardsL(unittest.TestCase):
         self.g.mana('U', owner=1)
         self.g.next_turn()
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
-        # when LT activates, there is an error inside LandTax.on_event
-        # that entire method probably needs a re-write
-        print(self.gs.pending_choice.get_actions())
-        raise ValueError()
+
+        raise CombosToBecomeSuccessiveTargeting("Look at listeners_upkeep.py LandTax; don't use combos; use _State")
 
     def test_lands_edge_discard_a_land(self):
         """Discard a card: If the discarded card was a land card, LE deals 2 damage to target player ..."""
