@@ -1,5 +1,7 @@
 - Cards that involve flipping cards:
   - chaos-orb: pick a single target; simulate a di roll; if 1-4: destroy target
+- fire-ball:
+  - If you declare X, declare multiple targets, and cannot pay the {1} for each additional target, the spell will fizzle
 - north-star:
   - <i>For one spell this turn, you may spend mana as though it were mana of any type to pay that spell's mana cost.</i>
   - It is presumed that you will use this ability on your <i>next</i> action
