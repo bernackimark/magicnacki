@@ -674,7 +674,7 @@ class SpiritualSanctuary(Listener):
     listens_to = UpkeepEvent
 
     def on_event(self, gs: GameState, source: GameCard, event: UpkeepEvent):
-        if 'plains' in gs.card_filter.on_player_board(event.active_player).plains().result():
+        if gs.card_filter.on_player_board(event.active_player).plains().result():
             gs.score_mgr.increment_life(event.active_player, 1, source)
 
 class StormWorld(Listener):
