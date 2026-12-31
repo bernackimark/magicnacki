@@ -20,7 +20,7 @@ from models.systems.match import MatchManager
 from models.utils import flip
 from players import ConsolePlayer
 from renderers import ConsoleRenderer
-from tests.exceptions_for_tests import TargetingError
+from tests.exceptions_for_tests import TargetingMultipleAbilityPipelinePrematureToFinish
 
 load_dotenv()
 GAME_TESTING_SETTINGS_PATH = Path(os.getenv('GAME_TESTING_SETTINGS'))
@@ -229,7 +229,7 @@ class TestGame:
         target_ids = {t.id_ if isinstance(t, GameCard) else t for t in targets}
         expected_ids = {t.id_ if isinstance(t, GameCard) else t for t in expected}
         if target_ids != expected_ids:
-            raise TargetingError()
+            raise TargetingMultipleAbilityPipelinePrematureToFinish()
 
     @property
     def gy(self) -> list[list[GameCard | None]]:
