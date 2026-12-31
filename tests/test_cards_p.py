@@ -80,6 +80,11 @@ class TestCardsP(unittest.TestCase):
     def test_pendelhaven(self):
         """{T}: Add {G}. {T}: Target 1/1 creature gets +1/+2 until end of turn."""
         card = self.g.battlefield('pendelhaven')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['G'])
+
+        self.g.next_turn()
         aa = card.activated_abilities[1]
         illegal_target = self.g.battlefield('giant-spider')  # 2/4
         self.assertNotIn(illegal_target, aa.eff_spec.target_spec.get_targets(self.gs, card))

@@ -229,6 +229,7 @@ class TestGame:
         target_ids = {t.id_ if isinstance(t, GameCard) else t for t in targets}
         expected_ids = {t.id_ if isinstance(t, GameCard) else t for t in expected}
         if target_ids != expected_ids:
+            print("Actual targets", targets)
             raise TargetingMultipleAbilityPipelinePrematureToFinish()
 
     @property

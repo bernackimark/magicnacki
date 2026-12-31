@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .amt_funcs import AmtF
 from .effect_spec_templates import dual_land_specs, MANA_BATTERY_ADD_CHARGE, mana_battery_add_mana, self_pump, \
     voodoo_doll_x, max_x_from_printed_card, target_spell_mv, On
 from .card_filter_funcs import C_FUNCS, CF
@@ -63,7 +64,7 @@ MAP: dict[str, list[EffSpec]] = {
                  Spell(TapCard(), CF.host())],
     'part-water': [Spell(KWAModEffect('add', KW.ISLANDWALK, True), CF.creatures(), max_x_func=max_x_from_printed_card)],
     'pavel-maliki': [self_pump('BR', 1, 0)],
-    'pendelhaven': [Activated('T', AddMana('G'), CF.owner(), is_mana_ability=True),
+    'pendelhaven': [Activated('T', AddMana('G'), is_mana_ability=True),
                     Activated('T', Pump(1, 2, True), CF.one_one_creatures())],
     'people-of-the-woods': [Static(SelfPTEqualsFuncLen(CF.your_forests(), t_only=True))],
     'personal-incarnation': [Triggered(PersonalIncarnationDies()),
@@ -236,9 +237,10 @@ MAP: dict[str, list[EffSpec]] = {
                               CF.stone_giant())],
     'stone-rain': [Spell(Destroy(), CF.lands())],
     'storm-seeker': [Spell(StormSeeker(), CF.all_players())],
-    'storm-world': [Triggered(StormWorld())],
+    'storm-world': [GenTrig(On(UpkeepEvent).where(EC().hand_size_less_than(CF.opp(), 4)).
+                            then(DealDamage(amt_func=AmtF.t_hand_size_lt(4), to=CF.in_turn_player())))],
     'stream-of-life': [Spell(GainLife(), CF.all_players(), max_x_func=max_x_from_printed_card)],
-    'strip-mine': [Activated('T', AddMana('C'), CF.owner(), is_mana_ability=True),
+    'strip-mine': [Activated('T', AddMana('C'), is_mana_ability=True),
                    Activated('T', Destroy(), CF.lands(), extra_costs=[SacSelfCost()])],
     'su-chi': [GenTrig(On(DiesEvent).where(EC().card_is_source()).then(AddMana('C', 4)))],
     'subdue': [Spell(Subdue(), CF.creatures())],
@@ -262,7 +264,7 @@ MAP: dict[str, list[EffSpec]] = {
                        Triggered(OptionalUntap()), Triggered(TawnossCoffinUntap()), Triggered(TawnossCoffinLTB())],
     'tawnoss-wand': [Activated('2T', UnblockableEOT(), CF.creatures_power_two_or_less())],
     'tawnoss-weaponry': [Triggered(OptionalUntap()), Triggered(UntapRemovesPumpFromAnotherCard()),
-                         Activated('2T', Pump(1, 1, True), CF.creatures())],
+                         Activated('2T', Pump(1, 1), CF.creatures())],
     'telekinesis': [Spell(Telekinesis(), CF.creatures())],
     'teleport': [Spell(UnblockableEOT(), CF.creatures(), allowed_phases=[Phase.DECLARE_COMBAT])],
     'terror': [Spell(Destroy(allow_regen=False), CF.non_artifact_non_black_creatures())],

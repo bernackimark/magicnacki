@@ -2,10 +2,11 @@ import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
 from models.cost import SacCardCost, CostResult
+from models.effects.resolvers_generic import Regenerate
 from models.game_card.counter_tokens import HATCHLING, STUN, PLUS_ONE
 from models.events_all import CastResolvedEvent, UpkeepEvent, CombatEndEvent, StateBasedEvent
 from models.systems.phase import Phase
-from tests.exceptions_for_tests import OneOffError
+from tests.exceptions_for_tests import OneOffError, DualLand
 from tests.setup_helpers import TestGame
 
 
@@ -26,6 +27,7 @@ class TestCardsT(unittest.TestCase):
 
     def test_taiga(self):
         """u003ciu003e({T}: Add {R} or {G}.)u003c/iu003e"""
+        raise DualLand()
 
     def test_takklemaggot(self):
         """At host's upkeep, put a -0/-1 counter on host.
@@ -78,6 +80,18 @@ class TestCardsT(unittest.TestCase):
     def test_tangle_kelp(self):
         """When this TK ETB, tap host.
         Host doesn't untap during its untap step if it attacked during host's last turn."""
+        card = self.g.card('tangle-kelp')
+        host = self.g.battlefield('grizzly-bears', owner=1)
+        self.g.cast_and_accept(card, host)
+        self.assertTrue(host.is_tapped)
+
+        self.g.next_turn(True)
+        self.assertFalse(host.is_tapped)
+
+        self.g.combat(host, None)
+
+        self.g.next_turn()
+        self.assertTrue(host.is_tapped)
 
     def test_tatanias_song(self):
         """Each non-creature artifact loses all abilities & becomes an artifact creature w PT=MV.
@@ -107,10 +121,39 @@ class TestCardsT(unittest.TestCase):
 
     def test_tawnoss_wand(self):
         """{2}, {T}: Target creature with power 2 or less can't be blocked this turn."""
+        card = self.g.battlefield('tawnoss-wand')
+        target = self.g.battlefield('merfolk-assassin')
+        blocker = self.g.battlefield('shivan-dragon', owner=1)
+        self.g.battlefield('serra-angel')
+
+        self.g.validate_targeting(card, [target], True)
+
+        self.g.next_turn()
+        self.g.activate_ability(card.activated_abilities[0], target)
+        self.assertFalse(self.gs.perm_querier.can_block(blocker, target))
+
+        self.g.next_turn()
+        self.assertTrue(self.gs.perm_querier.can_block(blocker, target))
 
     def test_tawnoss_weaponry(self):
         """You may choose not to untap TW during your untap step.
         {2T}: Target creature gets +1/+1 for as long as TW remains tapped."""
+        card = self.g.battlefield('tawnoss-weaponry')
+        target = self.g.battlefield('grizzly-bears')
+        self.g.activate_ability(card.activated_abilities[0], target)
+        self.assertEqual((3, 3), (target.power, target.toughness))
+
+        self.g.next_turn()
+        self.assertTrue(card.is_tapped)
+        leave_tapped = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(leave_tapped)
+        self.assertEqual((3, 3), (target.power, target.toughness))
+
+        self.g.next_turn()
+        self.assertTrue(card.is_tapped)
+        untap = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(untap)
+        self.assertEqual((2, 2), (target.power, target.toughness))
 
     def test_telekinesis(self):
         """Tap target creature. Prevent all combat damage that would be dealt by that creature this turn.
@@ -139,6 +182,18 @@ class TestCardsT(unittest.TestCase):
 
     def test_terror(self):
         """Destroy target nonartifact, nonblack creature. It can't be regenerated."""
+        card = self.g.hand('terror')
+        target = self.g.battlefield('grizzly-bears', owner=1)
+        legal = self.g.battlefield('grizzly-bears')
+        self.g.battlefield('juggernaut')  # artifact
+        self.g.battlefield('hypnotic-specter')  # black
+        self.g.battlefield('solkanar-the-swamp-king')  # multicolored including black
+
+        self.g.validate_targeting(card, [target, legal])
+
+        Regenerate().resolve(self.gs, target, target)
+        self.g.cast_and_accept(card, target)
+        self.assertIn(target, self.g.gy[1])
 
     def test_tetravus(self):
         """T enters with 3 +1/+1 counters on it.
@@ -189,9 +244,36 @@ class TestCardsT(unittest.TestCase):
 
     def test_the_abyss(self):
         """At each upkeep, destroy target nonartifact creature that player controls of their choice w/o regen"""
+        self.g.battlefield('the-abyss')
+        bears = self.g.battlefield('grizzly-bears')
+        self.g.battlefield('savannah-lions')
+        self.g.battlefield('juggernaut', owner=1)
+        wolves = self.g.battlefield('tundra-wolves', owner=1)
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        destroy_bears = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(destroy_bears)
+        self.assertIn(bears, self.g.gy[0])
+
+        self.g.next_turn(True)
+        Regenerate().resolve(self.gs, wolves, wolves)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual(1, len(self.gs.pending_choice.get_actions()))  # validate that juggernaut is not a target
+        destroy_wolves = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(destroy_wolves)
+        self.assertIn(wolves, self.g.gy[1])
 
     def test_the_brute(self):
         """Enchant creature Enchanted creature gets +1/+0. {RRR}: Regenerate enchanted creature."""
+        card = self.g.hand('the-brute')
+        host = self.g.battlefield('atog')  # 1/2
+        self.g.cast_and_accept(card, host, card.abilities[1])
+        self.assertEqual((2, 2), (host.power, host.toughness))
+
+        self.g.activate_ability(card.activated_abilities[0], host)
+        bolt = self.g.hand('lightning-bolt')
+        self.g.cast_and_accept(bolt, host)
+        self.assertIn(host, self.gs.boards[0])
 
     def test_the_fallen(self):
         """At your upkeep, TF deals 1 damage to each opponent and planeswalker it has dealt damage to this game."""

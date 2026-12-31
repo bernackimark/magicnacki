@@ -4,12 +4,13 @@ from models.actions.ability_pipeline import AbilityPipeline
 from models.actions.cast import CastPermanentAction
 from models.actions.advance_phase import PassTheTurn
 from models.constants import KW, Zone
-from models.cost import SacCardCost, SacSelfCost, RemoveCounterCost
+from models.cost import SacCardCost, SacSelfCost, RemoveCounterCost, PayLifeCost
 from models.effects.resolvers_p_to_z import Sindbad
 from models.events_all import StateBasedEvent, EndStepEvent, BlockEvent
 from models.game_card.counter_tokens import CORPSE, PLUS_ONE
 from models.systems.phase import Phase
-from tests.exceptions_for_tests import OneOffError, AurasLTBShouldBeRemovedFromHostAurasList, DuplicateRun
+from tests.exceptions_for_tests import OneOffError, AurasLTBShouldBeRemovedFromHostAurasList, DuplicateRun, \
+    AvailableManaOnlyConsidersBasicLands, TargetingMultipleAbilityPipelinePrematureToFinish, LKIError
 from tests.setup_helpers import TestGame
 
 
@@ -801,6 +802,18 @@ class TestCardsS(unittest.TestCase):
 
     def test_standing_stones(self):
         """{1}, {T}, Pay 1 life: Add one mana of any color."""
+        card = self.g.battlefield('standing-stones')
+        island = self.g.battlefield('island')
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[0].eff_spec,
+                               selected_extra_costs=[PayLifeCost()])
+        pipe.advance()
+        pipe.resolve_ability()
+
+        self.assertTrue(island.is_tapped)
+        self.assertTrue(card.is_tapped)
+        self.assertEqual([19, 20], self.gs.life)
+        self.assertEqual(1, sum(self.gs.mana_pools[0].available_mana.values()))
 
     def test_stangg(self):
         """When S enters, create Stangg Twin, a legendary 3/4 red and green Human Warrior creature token.
@@ -839,9 +852,26 @@ class TestCardsS(unittest.TestCase):
 
     def test_steal_artifact(self):
         """Enchant artifact You control enchanted artifact."""
+        card = self.g.hand('steal-artifact')
+        ring = self.g.battlefield('sol-ring', owner=1)
+        self.g.battlefield('grizzly-bears', owner=1)
+        self.g.battlefield('juggernaut')
+
+        self.g.validate_targeting(card, [ring])
+
+        self.g.cast_and_accept(card, ring)
+        self.assertEqual(0, ring.owner_id)
 
     def test_stone_calendar(self):
         """Spells you cast cost {1} less to cast."""
+        self.g.clear_hands()
+        self.g.mana('G')
+        bears = self.g.hand('grizzly-bears')
+        self.gs.phase_mgr.set_phase(Phase.MAIN)
+        self.assertEqual(0, len(self.gs.available_actions_from_hand()))
+
+        self.g.battlefield('stone-calendar')
+        self.assertEqual(1, len(self.gs.available_actions_from_hand()))
 
     def test_stone_giant(self):
         """{T}: Target creature you control with toughness < SG's power gains flying EOT. Destroy target at end step."""
@@ -859,37 +889,126 @@ class TestCardsS(unittest.TestCase):
 
     def test_stone_rain(self):
         """Destroy target land."""
+        card = self.g.hand('stone-rain')
+        target = self.g.battlefield('maze-of-ith', owner=1)
+        your_land = self.g.battlefield('library-of-alexandria')
+        self.g.battlefield('sol-ring')
+
+        self.g.validate_targeting(card, [target, your_land])
+
+        self.g.cast_and_accept(card, target)
+        self.assertIn(target, self.g.gy[1])
 
     def test_storm_seeker(self):
         """SS deals damage to target player equal to the number of cards in that player's hand"""
         card = self.g.hand('storm-seeker')
-        card.abilities[0].effect.resolve(self.gs, card, 1)
+        self.g.cast_and_accept(card, 1)
         self.assertEqual(13, self.gs.life[1])
 
     def test_storm_world(self):
-        """At each player's upkeep, SW deals X damage to that player; X 4 - number of cards in their hand"""
+        """At each player's upkeep, SW deals X damage to that player; X = 4 - number of cards in their hand"""
+        self.g.clear_hands()
+        card = self.g.battlefield('storm-world')
+
+        # 1 card in hand; 3 damage
+        self.gs.pile_mgr.draw(0)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([17, 20], self.gs.life)
+
+        # 0 cards in hand; 4 damage
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([17, 16], self.gs.life)
+
+        # > 4 cards in hand; no damage
+        self.g.next_turn(True)
+        self.gs.pile_mgr.draw(0, 6)
+        self.assertEqual([17, 16], self.gs.life)
 
     def test_stream_of_life(self):
         """Target player gains X life."""
+        card = self.g.hand('stream-of-life')  # XG
+        self.g.mana('GGG')
+        self.g.cast_and_accept(card, 0, x_value=2)
+        self.assertEqual([22, 20], self.gs.life)
 
     def test_strip_mine(self):
         """{T}: Add {C}. {T}, Sacrifice this land: Destroy target land."""
+        card = self.g.battlefield('strip-mine')
+
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(1, self.gs.mana_pools[0].available_mana['C'])
+
+        self.g.next_turn()
+        l1 = self.g.battlefield('library-of-alexandria', owner=1)
+        l2 = self.g.battlefield('mishras-factory', owner=1)
+        l3 = self.g.battlefield('taiga')
+        self.g.battlefield('grizzly-bears')
+
+        self.g.validate_targeting(card, [l1, l2, l3, card], True, 1)
+
+        pipe = AbilityPipeline(0, self.gs, card, card.activated_abilities[1].eff_spec, targets=[l1],
+                               selected_extra_costs=[SacSelfCost()])
+        pipe.advance()
+        pipe.resolve_ability()
+        self.assertIn(l1, self.g.gy[1])
 
     def test_su_chi(self):
         """When this creature dies, add {CCCC}."""
+        card = self.g.battlefield('su-chi')
+        self.gs.pile_mgr.destroy(card)
+        self.assertEqual(4, self.gs.mana_pools[0].available_mana['C'])
 
     def test_subdue(self):
         """Prevent all combat damage that would be dealt by target creature EOT.
         That creature gets +0/+X until end of turn, where X is its mana value."""
+        card = self.g.hand('subdue')
+        target = self.g.battlefield('shivan-dragon', owner=1)  # 5/5 mv=6
+
+        self.g.next_turn(True)
+        self.g.cast_and_accept(card, target)
+
+        self.g.combat(target, None)
+        self.assertEqual([20, 20], self.gs.life)
+        self.assertEqual((5, 11), (target.power, target.toughness))
 
     def test_sunastian_falconer(self):
         """{T}: Add {CC}."""
+        card = self.g.card('sunastian-falconer')
+        self.g.activate_ability(card.activated_abilities[0])
+        self.assertTrue(card.is_tapped)
+        self.assertEqual(2, self.gs.mana_pools[0].available_mana['C'])
 
     def test_sunglasses_of_urza(self):
         """You may spend white mana as though it were red mana."""
+        raise AvailableManaOnlyConsidersBasicLands()
 
     def test_sunken_city(self):
         """At the beginning of your upkeep, sacrifice this enchantment unless you pay {UU}. Blue creatures get +1/+1."""
+        card = self.g.battlefield('sunken-city')
+        i1 = self.g.battlefield('island')
+        i2 = self.g.battlefield('island')
+        merfolk = self.g.battlefield('merfolk-of-the-pearl-trident')  # 1/1
+        sprites = self.g.battlefield('scryb-sprites')  # not blue
+
+        self.assertEqual((2, 2), (merfolk.power, merfolk.toughness))
+        self.assertEqual((1, 1), (sprites.power, sprites.toughness))
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        pay_uu = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(pay_uu)
+
+        self.g.next_turn(True)
+        self.assertIsNone(self.gs.pending_choice)
+
+        self.g.next_turn(True)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        sac_city = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(sac_city)
+
+        self.assertIn(card, self.g.gy[0])
+        self.assertEqual((1, 1), (merfolk.power, merfolk.toughness))
 
     def test_sword_of_the_ages(self):
         """{T}, Sac SOTA & any number of your creatures: SOTA deals X damage to any target,
@@ -909,6 +1028,19 @@ class TestCardsS(unittest.TestCase):
 
     def test_swords_to_plowshares(self):
         """Exile target creature. Its controller gains life equal to its power."""
+        card = self.g.hand('swords-to-plowshares')
+        aura = self.g.hand('giant-growth')  # +3/+3
+        lions = self.g.battlefield('savannah-lions')  # 2/1
+        self.g.cast_and_accept(aura, lions)
+
+        self.g.cast_and_accept(card, lions)
+        self.assertIn(lions, self.gs.exiles[0])
+        self.assertIn(aura, self.g.gy[0])
+
+        if self.gs.life != [25, 20]:
+            raise LKIError()
+
+        self.assertEqual([25, 20], self.gs.life)
 
     def test_sylvan_library_2(self):
         """At your draw step, you may draw two additional cards.
@@ -946,6 +1078,7 @@ class TestCardsS(unittest.TestCase):
 
     def test_sylvan_paradise(self):
         """One or more target creatures become green until end of turn."""
+        raise TargetingMultipleAbilityPipelinePrematureToFinish()
 
     def test_syphon_soul(self):
         """SS deals 2 damage to each other player. You gain life equal to the damage dealt this way."""

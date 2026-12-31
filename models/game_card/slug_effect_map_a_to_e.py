@@ -89,7 +89,7 @@ MAP: dict[str, list[EffSpec]] = {
                        then(DealDamage(2)).t(ET.event_card_owner()))],
     'anti-magic-aura': [Static(CantBeTargetedByAuras(CF.host())), Static(HostCantBeTargetedBySpells()),
                         Spell(RemoveHostAuras(), CF.creatures())],
-    'apprentice-wizard': [Activated('UT', AddMana('C', 3), CF.owner(), is_mana_ability=True)],
+    'apprentice-wizard': [Activated('UT', AddMana('C', 3), is_mana_ability=True)],
     'arboria': [Static(Arboria())],
     'arcades-sabboth': [GenTrig(On(UpkeepEvent).where(EC().is_your_turn()).then(PayManaOr('GWU', SacSelf()))),
                         self_pump('W', 0, 1),
@@ -154,7 +154,7 @@ MAP: dict[str, list[EffSpec]] = {
                               text=f'Add {{3{c}}}') for c in COLOR_LETTERS],
     'black-mana-battery': [MANA_BATTERY_ADD_CHARGE, mana_battery_add_mana('B')],
     'black-vise': [GenTrig(On(UpkeepEvent).where(EC().is_opp_turn().hand_size_greater_than(CF.opp(), 4)).
-                           then(DealDamage(amt_func=AmtF.t_hand_size(-4), to=CF.opp())))],
+                           then(DealDamage(amt_func=AmtF.t_hand_size_gt(-4), to=CF.opp())))],
     'black-ward': [Spell(KWAModEffect('add', KW.PROTECTION_FROM_BLACK), CF.creatures())],
     'blazing-effigy': [Triggered(BlazingEffigy())],
     'blessing': [Activated('W', Pump(1, 1, True), CF.host())],
@@ -188,7 +188,7 @@ MAP: dict[str, list[EffSpec]] = {
     'cave-people': [GenTrig(On(AttackEvent).where(EC().self_is_attacker()).then(PumpSelf(1, -2, True))),
                     Activated('1RRT', KWAModEffect('add', KW.ISLANDWALK, True), CF.creatures())],
     'caverns-of-despair': [Static(AttackerCountMax(2)), Static(BlockerCountMax(2))],
-    'celestial-prism': [Activated('2T', AddMana(c), CF.owner(), is_mana_ability=True, text=f'Add 1 {c}')
+    'celestial-prism': [Activated('2T', AddMana(c), is_mana_ability=True, text=f'Add 1 {c}')
                         for c in COLOR_LETTERS],
     'chaos-orb': [Activated('1T', ChaosOrb(), CF.opp_non_token_perms(), extra_costs=[SacSelfCost()],
                             text='If random di roll is 1-4, destroy target')],
@@ -224,8 +224,7 @@ MAP: dict[str, list[EffSpec]] = {
                                   allowed_p_turn_func=CF.owner(), max_x_func=clockwork_beast_x),
                         Spell(AddCounter(PLUS_ONE_ZERO, 7))],
     'clone': [Spell(Copy(CF.creatures()))],
-    'coal-golem': [Activated('3', AddMana('R', 3), CF.owner(), is_mana_ability=True,
-                             extra_costs=[SacSelfCost()])],
+    'coal-golem': [Activated('3', AddMana('R', 3), is_mana_ability=True, extra_costs=[SacSelfCost()])],
     'cockatrice': [GenTrig(On(CombatEndEvent, expires='PERPETUAL').
                            then(DestroySelfCombatants(filter_func=CF.non_wall_creatures())))],
     'cocoon': [Spell(Do(TapCards(), AddCounter(PUPA, 3, CF.self())), CF.your_creatures()), Static(CocoonUpkeep()),
