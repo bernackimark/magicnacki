@@ -4,8 +4,10 @@ from typing import TYPE_CHECKING, Any
 from models.choice_actions_all import ChoiceAction
 from models.choice_options import CO
 from models.constants import KW
+from models.effects.listeners_generic import GenericEventListener
 from models.effects.listeners_permission import CantBlockEOT
 from models.effects.base import Listener
+from models.effects.resolvers_generic import Destroy
 from models.events_all import AttackEvent, BlockEvent, CombatEndEvent, UnblockedAttackerEvent, CombatBeginEvent, Event
 from models.game_card.modifiers import PTMod, KWAMod
 from models.utils import flip
@@ -45,6 +47,21 @@ class GiantShark(Listener):
         if other.damage_received_this_turn:
             s.modifiers.append(PTMod(s=s, p_adj=2, expires='EOT'))
             s.modifiers.append(KWAMod(s=s, item=KW.TRAMPLE, expires='EOT'))
+
+class InfernalMedusa(Listener):
+    """Whenever IM blocks a creature, destroy that creature at end of combat.
+    Whenever IM becomes blocked by a non-Wall creature, destroy that creature at end of combat."""
+    listens_to = BlockEvent
+
+    def on_event(self, gs: GameState, source: GameCard, event: BlockEvent) -> None:
+        combatants = gs.combat_mgr.get_combatants_against(source)
+        for combatant in combatants:
+            if KW.DEFENDER in combatant.keyword_abilities:
+                continue
+            listener = GenericEventListener(CombatEndEvent, conditions=[], resolver=Destroy(lambda gs, s: combatant),
+                                            modifier=None, t_func=None)
+            gs.event_mgr.register(listener, combatant)
+            # ^ Cheeky. I'm registering the listener's source as the target so its lifespan is the target's not source's
 
 class SpittingSlugA(Listener):
     """Whenever SS is blocked, {1G} to grant SS first strike EOT, else each blocker gains first strike EOT"""

@@ -43,7 +43,7 @@ from ..effects.listeners_upkeep import Fasting, GabrielAngelfire, GhazbanOgre, H
 from ..effects.listeners_tap_untap import Kudzu
 from ..effects.listeners_end_step import InfiniteAuthorityEndStep
 from ..effects.listeners_combat import MijaeDjinn, GiantShark, Johan, InfiniteAuthorityCombatEnd, FloralSpuzzem, \
-    GlyphOfDoom
+    GlyphOfDoom, InfernalMedusa
 from ..effects.listeners_cost import Gloom, ManaMatrix
 from ..effects.listeners_damage import GaseousForm, LivingArtifactOnDamage, ForethoughtAmulet, Forcefield, GlyphOfLife, \
     NafsAsp
@@ -212,9 +212,7 @@ MAP: dict[str, list[EffSpec]] = {
     'immolation': [Spell(Pump(2, -2), CF.creatures())],
     'in-the-eye-of-chaos': [Static(InTheEyeOfChaos())],
     'indestructible-aura': [Spell(PreventAllDamageToEOT(), CF.creatures())],
-    'infernal-medusa': [GenTrig(On(CombatEndEvent).where(EC().self_is_attacker()).
-                                then(DestroySelfCombatants(filter_func=CF.non_wall_creatures()))),
-                        GenTrig(On(CombatEndEvent).where(EC().self_is_blocker()).then(DestroySelfCombatants()))],
+    'infernal-medusa': [Static(InfernalMedusa())],
     'inferno': [Spell(DealDamage(6, CF.all_creatures_and_players()))],
     'infinite-authority': [Spell(EmptyResolver(), CF.your_creatures()),
                            Triggered(InfiniteAuthorityCombatEnd()), Triggered(InfiniteAuthorityEndStep())],
