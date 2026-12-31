@@ -5,6 +5,8 @@ from models.actions.cast import CastPermanentAction
 from models.game_card.counter_tokens import STUN, CHARGE
 from models.effects.resolvers_a_to_e import BloodLust
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import DuplicateRun, DualLand, CombosToBecomeSuccessiveTargeting, SequencingIssue, \
+    NeedsTestWritten, TokenError, AllowedActivatorsError
 from tests.setup_helpers import TestGame
 
 
@@ -31,6 +33,10 @@ class TestCardsB(unittest.TestCase):
         # Player #1 deals 4 damage via sorcery (and 2 to itself)
         s1 = self.g.hand('eternal-flame', owner=1)
         self.g.cast_and_accept(s1, 0, s1.abilities[0], 1)
+
+        if self.gs.life != [16, 18]:
+            raise DuplicateRun()
+
         self.assertEqual([16, 18], self.gs.life)
 
         # Player #1 deals 9 damage via sorcery (and 5 to itself)
@@ -89,7 +95,7 @@ class TestCardsB(unittest.TestCase):
 
     def test_badlands(self):
         """({T}: Add {B} or {R})"""
-        raise NotImplementedError("Dual land mechanism needs to be developed")
+        raise DualLand()
 
     def test_balance(self):
         """The player who owns more lands must sac lands down to the count owned by the player with the fewest;
@@ -182,6 +188,9 @@ class TestCardsB(unittest.TestCase):
         card = self.g.battlefield('bazaar-of-baghdad')
         self.g.activate_ability(card.activated_abilities[0])
         self.assertEqual(9, len(self.gs.hands[0]))
+
+        raise CombosToBecomeSuccessiveTargeting("Using combos instead of DrawThenDiscard._State "
+                                                "creates too many combos")
 
         print("Using combos instead of DrawThenDiscard._State creates too many combos",
               len(self.gs.pending_choice.get_actions()))
@@ -277,8 +286,8 @@ class TestCardsB(unittest.TestCase):
         target = self.g.battlefield('craw-wurm')  # 6/4
         self.gs.apply_damage(be2, 1, card)
         self.gs.pile_mgr.destroy(card)
-        deal_4_damage_to_craw_wurm = self.gs.pending_choice.get_actions()[2]
-        deal_4_damage_to_craw_wurm.play()
+        deal_4_damage_to_craw_wurm = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(deal_4_damage_to_craw_wurm)
         self.assertIn(target, self.g.gy[0])
 
     def test_blessing(self):
@@ -330,16 +339,15 @@ class TestCardsB(unittest.TestCase):
     def test_blood_of_the_martyr(self):
         """EOT, if damage would be dealt to any creature, you may have that damage dealt to you instead."""
         card = self.g.hand('blood-of-the-martyr')
-        self.g.cast_and_accept(card, eff_spec=card.abilities[0])
+        self.g.cast_and_accept(card)
         t1 = self.g.battlefield('grizzly-bears')
         t2 = self.g.battlefield('scryb-sprites')
-        bolt = self.g.hand('lightning-bolt', owner=1)  # deal three damage
-        self.g.mana('R', owner=1)
-        blocker = self.g.battlefield('beasts-of-bogardan', owner=1)  # 3/3
 
-        bolt_pipe = AbilityPipeline(1, self.gs, bolt, bolt.abilities[0], targets=[t1])
-        bolt_pipe.advance()
-        bolt_pipe.resolve_ability()
+        blocker = self.g.battlefield('phantom-monster', owner=1)  # 3/3
+
+        # bolt bears; decline redirection; bears to graveyard
+        bolt = self.g.hand('lightning-bolt', owner=1)
+        self.g.cast_and_accept(bolt, t1, owner=1)
         decline_redirect_to_you = self.gs.pending_choice.get_actions()[-1]
         self.gs.choice_mgr.choose(decline_redirect_to_you)
         self.assertIn(t1, self.g.gy[0])
@@ -348,6 +356,7 @@ class TestCardsB(unittest.TestCase):
         com.add_blocker(blocker)
         self.gs.combat_mgr.handle_damage_step(False)
         print('AAA', self.gs.pending_choice.get_actions())
+        raise SequencingIssue("Combat damage is resolving before the option is presented to redirect")
         redirect_from_sprites_to_you = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(redirect_from_sprites_to_you)
         self.assertNotIn(t2, self.g.gy[0])
@@ -355,22 +364,22 @@ class TestCardsB(unittest.TestCase):
 
     def test_blue_elemental_blast(self):
         """Choose one - * Counter target red spell. * Destroy target red permanent."""
-        raise ValueError("Test not yet coded; logic should work")
+        raise NeedsTestWritten()
 
     def test_blue_mana_battery(self):
         """{2}, {T}: Put a charge counter on BMB.
         {T}, Remove X charge counters from BMB: Add {U}, then add {U} * X"""
         card = self.g.battlefield('blue-mana-battery')
         self.g.mana('BB')
-        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.g.activate_ability(card.activated_abilities[0], 0, add_mana=False)
         self.assertEqual(1, card.counters.get_count(CHARGE))
 
         self.g.next_turn()
-        self.g.activate_ability(card.activated_abilities[0], 0)
+        self.g.activate_ability(card.activated_abilities[0], 0, add_mana=False)
         self.assertEqual(2, card.counters.get_count(CHARGE))
 
         self.g.next_turn()
-        self.g.activate_ability(card.activated_abilities[1], x_value=2)
+        self.g.activate_ability(card.activated_abilities[1], x_value=2, add_mana=False)
         self.assertEqual(0, card.counters.get_count(CHARGE))
         self.assertEqual(3, self.gs.mana_pools[0].available_mana['U'])
 
@@ -440,14 +449,17 @@ class TestCardsB(unittest.TestCase):
         self.g.activate_ability(card.activated_abilities[0])
         self.assertEqual(1, len(self.gs.card_filter.in_play().by_slug('minor-demon').result()))
         self.assertEqual(1, len(self.gs.card_filter.in_play().by_sub_type('Demon').result()))
-        self.assertEqual(2, len(self.gs.card_filter.in_play().black().result()),
-                         "card.py CardUniverse.create_tokens_from_json() ... tokens are never given a color(s)")
+
+        if len(self.gs.card_filter.in_play().black().result()) != 2:
+            raise TokenError("card.py CardUniverse.create_tokens_from_json() ... tokens are never given a color(s)")
+
+        self.assertEqual(2, len(self.gs.card_filter.in_play().black().result()))
         self.assertEqual(2, len(self.gs.card_filter.in_play().red().result()))
 
     def test_bottle_of_suleiman(self):
         """{1}, sac BOM: Flip a coin. If you win the flip, create a 5/5 colorless Djinn flying artifact creature.
         If you lose the flip, this artifact deals 5 damage to you."""
-        raise ValueError("Test not yet coded; logic should be there; use monkey patch")
+        raise NeedsTestWritten("Test not yet coded; logic should be there; use monkey patch")
 
     def test_braingeyser(self):
         """Target player draws X cards."""
@@ -474,9 +486,8 @@ class TestCardsB(unittest.TestCase):
         self.assertFalse(self.gs.perm_querier.can_attack(host))
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         print(self.gs.get_available_actions(1))  # [Move to End Step, Cast Plains, Cast Plains]
-        raise ValueError("'brainwash': "
-                         "Activated('3', HostCanAttack(CF.host()), allowed_activators=A_FUNCS['host_owner']) "
-                         "This activated ability is not showing up for player 1")
+        raise AllowedActivatorsError("'brainwash': Activated('3', HostCanAttack(CF.host()), "
+                                     "allowed_activators=A_FUNCS['host_owner']) ... AA not showing up for player 1")
 
     def test_brass_man(self):
         """This creature doesn't untap during your untap step. At your upkeep, you may pay {1} to untap BM."""

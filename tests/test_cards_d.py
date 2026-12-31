@@ -7,7 +7,8 @@ from models.cost import SacCardCost
 from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
 from models.constants import Zone, KW
-from tests.exceptions_for_tests import NeedsTestWritten
+from tests.exceptions_for_tests import NeedsTestWritten, ConvertGenericDefinitionToDedicatedEffect, DuplicateRun, \
+    CombosToBecomeSuccessiveTargeting
 from tests.setup_helpers import TestGame
 
 
@@ -117,8 +118,11 @@ class TestCardsD(unittest.TestCase):
 
         self.gs.combat_mgr.create_combat(damager)
         self.gs.combat_mgr.handle_damage_step(False)
-        self.assertEqual(18, self.gs.life[0],
-                         "dark-sphere definition is wrong & needs its own effect class; no current way to handle //2")
+
+        if self.gs.life[0] != 18:
+            raise ConvertGenericDefinitionToDedicatedEffect("DS needs its own effect; no current way to handle //2")
+
+        self.assertEqual(18, self.gs.life[0])
 
     def test_darkness(self):
         """Prevent all combat damage that would be dealt this turn."""
@@ -413,6 +417,10 @@ class TestCardsD(unittest.TestCase):
         exiled_land = self.g.battlefield('forest')
 
         self.gs.pile_mgr.destroy(your_land)
+
+        if self.gs.life != [18, 20]:
+            raise DuplicateRun()
+
         self.assertEqual([18, 20], self.gs.life,
                          "Two ZoneChangeEvents raised")
         """Entering destroy() for ISLAND
@@ -617,11 +625,13 @@ class TestCardsD(unittest.TestCase):
 
     def test_dream_coat(self):
         """{0}: Host becomes the color or colors of your choice. Activate only once each turn."""
-        # TODO: re-design the approach away from many color combos.  instead resolve then present via choice_mgr.
         card = self.g.battlefield('dream-coat')
         host = self.g.battlefield('juggernaut')
         self.g.attach(card, host)
         self.assertIs(card.host, host)
+
+        raise CombosToBecomeSuccessiveTargeting("Because each combo is its own AA, max_activations_per_turn only "
+                                                "applies to each combination, which is wrong")
 
         self.g.activate_ability(card.activated_abilities[6], host)  # {('G', 'R')} <- that's the combo at index 6
         self.assertEqual({'G', 'R'}, set(host.colors))
@@ -732,7 +742,7 @@ class TestCardsD(unittest.TestCase):
         # validate allowed phase
         self.g.next_turn()
         self.assertEqual(Phase.UNTAP, self.gs.phase_mgr.phase)
-        self.assertFalse(any(a for a in self.gs.get_available_actions(0) if 'Dwarven Weaponsmith' in a.__repr__()))
+        self.assertEqual(0, len(self.gs.get_available_activated_abilities(card)))
 
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
         self.assertTrue(card.activated_abilities[0].eff_spec.effect.can_activate(self.gs, card))

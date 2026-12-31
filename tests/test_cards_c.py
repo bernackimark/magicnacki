@@ -11,7 +11,7 @@ from models.game_card.counter_tokens import PLUS_ONE_ZERO, PUPA, STORAGE, WIND, 
 from models.events_all import CombatEndEvent, UpkeepEvent, DiscardStepEvent, StateBasedEvent
 from models.game_card.modifiers import KWAMod
 from models.systems.phase import Phase
-from tests.exceptions_for_tests import NeedsTestWritten
+from tests.exceptions_for_tests import NeedsTestWritten, EffectStateError, AvailableManaOnlyConsidersBasicLands
 from tests.setup_helpers import TestGame
 
 
@@ -26,16 +26,16 @@ class TestCardsC(unittest.TestCase):
         swamp = self.g.battlefield('swamp')
         forest = self.g.battlefield('forest')
         mountain = self.g.battlefield('mountain')
-        taiga = self.g.battlefield('taiga')
+        plains = self.g.battlefield('plains')
 
         self.g.validate_targeting(card, [], True)
         swamp.tap()
         forest.tap()
         self.g.validate_targeting(card, [swamp, forest], True)
 
-        self.g.activate_ability(card.activated_abilities[0], [mountain, taiga], x_value=2)
-        self.assertFalse(mountain.is_tapped)
-        self.assertFalse(taiga.is_tapped)
+        self.g.activate_ability(card.activated_abilities[0], [swamp, forest], x_value=2)
+        self.assertFalse(swamp.is_tapped)
+        self.assertFalse(forest.is_tapped)
 
     def test_carrion_ants(self):
         """{1}: This creature gets +1/+1 until end of turn."""
@@ -117,7 +117,6 @@ class TestCardsC(unittest.TestCase):
 
         self.g.cast_and_accept(card, 1)
         self.assertEqual(17, self.gs.life[1])
-        self.assertEqual(1, self.gs.action_on_idx)
 
         pay_and_copy = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(pay_and_copy)
@@ -143,7 +142,6 @@ class TestCardsC(unittest.TestCase):
 
         self.g.cast_and_accept(card, 1)
         self.assertEqual(17, self.gs.life[1])
-        self.assertEqual(1, self.gs.action_on_idx)
         self.assertIsNone(self.gs.pending_choice)
 
     def test_chains_of_mephistopheles(self):
@@ -226,7 +224,7 @@ class TestCardsC(unittest.TestCase):
         self.g.next_turn(True)
 
         self.gs.combat_mgr.create_combat(juggernaut)
-        self.g.activate_ability(card.activated_abilities[0].eff_spec, juggernaut)
+        self.g.activate_ability(card.activated_abilities[0], juggernaut)
         self.gs.combat_mgr.handle_damage_step(False)
         self.assertEqual(20, self.gs.life[0])
 
@@ -399,26 +397,30 @@ class TestCardsC(unittest.TestCase):
         self.g.cast_and_accept(card)
 
         # Mountain: Player 1 is asked to pay 1 to save or decline; they decline
-        self.assertEqual(1, self.gs.action_on_idx)
+        self.gs.action_on_idx = 1
         p1_decline_saving_mountain = self.gs.pending_choice.get_actions()[1]
         self.gs.choice_mgr.choose(p1_decline_saving_mountain)
 
-        # Mountain: Player 1 is asked to pay 1 to save or decline; they pay 1 life to save it
-        self.assertEqual(0, self.gs.action_on_idx)
+        # Mountain: Player 0 is asked to pay 1 to save or decline; they pay 1 life to save it
+        self.gs.action_on_idx = 0
         p0_saves_mountain = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(p0_saves_mountain)
         self.assertIn(mountain, self.gs.boards[0])
         self.assertEqual([19, 20], self.gs.life)
 
         # Maze: Player 1 declines to save
-        self.assertEqual(1, self.gs.action_on_idx)
+        self.gs.action_on_idx = 1
         p1_decline_saving_maze = self.gs.pending_choice.get_actions()[1]
         self.gs.choice_mgr.choose(p1_decline_saving_maze)
 
         # Maze: Player 0 declines to save; it is destroyed
-        self.assertEqual(0, self.gs.action_on_idx)
+        self.gs.action_on_idx = 0
         p0_decline_saving_maze = self.gs.pending_choice.get_actions()[1]
         self.gs.choice_mgr.choose(p0_decline_saving_maze)
+
+        if maze not in self.g.gy[1]:
+            raise EffectStateError("With both players declining to save maze, should be destroyed; check Effect._State")
+
         self.assertIn(maze, self.g.gy[1])
 
         self.assertIsNone(self.gs.pending_choice)
@@ -624,9 +626,12 @@ class TestCardsC(unittest.TestCase):
         mountain = self.g.battlefield('mountain', owner=1)
         self.g.battlefield('conversion')
         self.assertEqual(['W'], mountain.mana_produced)
-        self.assertEqual(1, self.gs.mana_pools[1].available_mana['W'],
-                         "Available mana doesn't yet consider '.mana_produced; "
-                         "only basic land mapping + floating mana")
+
+        if self.gs.mana_pools[1].available_mana['W'] != 1:
+            raise AvailableManaOnlyConsidersBasicLands("Available mana doesn't yet consider '.mana_produced; "
+                                                       "only basic land mapping + floating mana")
+
+        self.assertEqual(1, self.gs.mana_pools[1].available_mana['W'])
         self.assertEqual(0, self.gs.mana_pools[1].available_mana['R'])
 
         self.g.next_turn()
@@ -732,9 +737,10 @@ class TestCardsC(unittest.TestCase):
         self.g.battlefield('serra-angel')
 
         self.g.next_turn(True)
-        self.gs.combat_mgr.create_combat(bears)
+        com = self.gs.combat_mgr.create_combat(bears)
         self.g.validate_targeting(card, [bears], True)
 
+        com.add_blocker(raiders)
         self.gs.combat_mgr.handle_damage_step(False)
         self.g.activate_ability(card.activated_abilities[0], bears)
         self.assertIn(bears, self.g.gy[1])

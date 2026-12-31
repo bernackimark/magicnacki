@@ -34,7 +34,7 @@ class TestCardsE(unittest.TestCase):
         self.assertNotIn(KW.FLYING, host.keyword_abilities)
 
         jump = self.g.hand('jump', owner=1)
-        self.g.cast_and_accept(card, host, owner=1)
+        self.g.cast_and_accept(jump, host, owner=1)
         self.assertIn(KW.FLYING, host.keyword_abilities)
 
     def test_earthquake(self):
@@ -270,7 +270,7 @@ class TestCardsE(unittest.TestCase):
         self.assertEqual(18, self.gs.life[0])
 
     def test_erhnam_djinn(self):
-        """At your upkeep, target opp non-Wall gains forestwalk until your next upkeep"""
+        """At your upkeep, target opp non-Wall creature gains forestwalk until your next upkeep"""
         card = self.g.battlefield('erhnam-djinn')
         t1 = self.g.battlefield('grizzly-bears', owner=1)
         t2 = self.g.battlefield('monss-goblin-raiders', owner=1)
@@ -282,16 +282,30 @@ class TestCardsE(unittest.TestCase):
         self.assertTrue(any('GOBLIN' in a.description for a in self.gs.pending_choice.get_actions()))
         self.assertFalse(any('WALL' in a.description for a in self.gs.pending_choice.get_actions()))
 
-        print('X', self.gs.pending_choice.get_actions())
+        # give forestwalk to bears
         bears_get_forestwalk = self.gs.pending_choice.get_actions()[0]
         self.gs.choice_mgr.choose(bears_get_forestwalk)
         self.assertIn(KW.FORESTWALK, t1.keyword_abilities)
 
+        # validate bears still have forestwalk in your next turn
         self.g.next_turn()
         self.assertIn(KW.FORESTWALK, t1.keyword_abilities)
+
+        # at upkeep confirm bears had their forestwalk revoked; assign forestwalk to goblin
         self.gs.phase_mgr.set_phase(Phase.UPKEEP)
-        self.assertNotIn(KW.FORESTWALK, t1.keyword_abilities,
-                         "Need to create a PERPETUAL ED Listener that removes the previously granted Forestwalk")
+        self.assertNotIn(KW.FORESTWALK, t1.keyword_abilities)
+        goblin_get_forestwalk = self.gs.pending_choice.get_actions()[1]
+        self.gs.choice_mgr.choose(goblin_get_forestwalk)
+        self.assertIn(KW.FORESTWALK, t2.keyword_abilities)
+
+        # kill erhnam-djinn & validate goblin retains forestwalk for the correct duration
+        self.gs.pile_mgr.destroy(card)
+        self.assertIn(KW.FORESTWALK, t2.keyword_abilities)
+        self.g.next_turn()
+        self.assertIn(KW.FORESTWALK, t2.keyword_abilities)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertNotIn(KW.FORESTWALK, t2.keyword_abilities)
+        self.assertIsNone(self.gs.pending_choice)
 
     def test_erosion(self):
         """At host's upkeep, destroy that land unless that player pays {1} or 1 life."""

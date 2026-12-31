@@ -8,6 +8,7 @@ from models.game_card.counter_tokens import DOOM, SCREAM
 from models.effects.listeners_misc import ArtifactPossessionActivation
 from models.events_all import AbilityActivatedEvent, UpkeepEvent, DrawStepEvent
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import NeedsTestWritten, DuplicateRun
 from tests.setup_helpers import TestGame
 
 
@@ -75,7 +76,7 @@ class TestCardsA(unittest.TestCase):
 
     def test_active_volcano(self):
         """Choose one - * Destroy target blue permanent. * Return target Island to its owner's hand."""
-        raise ValueError("Still needs to be written; logic should work fine")
+        raise NeedsTestWritten()
 
     def test_adun_oakenshield(self):
         """{BRG}, {T}: Return target creature card from your graveyard to your hand."""
@@ -133,7 +134,7 @@ class TestCardsA(unittest.TestCase):
 
     def test_alabaster_potion(self):
         """Choose 1 - * Target player gains X life. * Prevent the next X damage that would be dealt to any target EOT"""
-        raise ValueError("Still needs to be written; logic should work fine")
+        raise NeedsTestWritten()
 
     def test_aladdin(self):
         """{1RR}, {T}: Gain control of target artifact for as long as you control this creature."""
@@ -733,6 +734,8 @@ class TestCardsA(unittest.TestCase):
         blocker = self.g.battlefield('air-elemental', owner=1)  # 4/4
         self.g.combat(card, blocker)
         self.assertIn(blocker, self.g.gy[1])
+        if self.gs.life != [21, 18]:
+            raise DuplicateRun()
         self.assertEqual([21, 18], self.gs.life)
 
 

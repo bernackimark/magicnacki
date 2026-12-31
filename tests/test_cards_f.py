@@ -8,6 +8,7 @@ from models.cost import SacCardCost
 from models.game_card.counter_tokens import HUNGER
 from models.events_all import UpkeepEvent
 from models.systems.phase import Phase
+from tests.exceptions_for_tests import NeedsTestWritten
 from tests.setup_helpers import TestGame
 
 
@@ -59,7 +60,7 @@ class TestCardsF(unittest.TestCase):
         Remove target creature defending player controls from combat.
         Creatures it was blocking that had become blocked by only that creature this combat become unblocked.
         You may have it block an attacking creature of your choice."""
-        raise NotImplementedError()
+        raise NeedsTestWritten()
 
     def test_farmstead(self):
         """Host has 'At your upkeep, you may pay {WW} to gain 1 life.'"""
@@ -231,14 +232,13 @@ class TestCardsF(unittest.TestCase):
         self.g.mana('RR')
         aa = card.activated_abilities[0]
 
-        self.assertTrue(aa.eff_spec.effect.can_activate(self.gs, card))
+        self.assertEqual(1, len(self.gs.get_available_activated_abilities(card)))
         self.g.activate_ability(aa)
         self.assertEqual(1 + card.props.power, card.power)
-        self.assertFalse(aa.eff_spec.effect.can_activate(self.gs, card),
-                         "Instead, look for available activated abilities via GameState")
+        self.assertEqual(0, len(self.gs.get_available_activated_abilities(card)))
 
         self.g.next_turn()
-        self.assertTrue(aa.eff_spec.effect.can_activate(self.gs, card))
+        self.assertEqual(1, len(self.gs.get_available_activated_abilities(card)))
         self.assertEqual(card.props.power, card.power)
 
     def test_fire_sprites(self):
