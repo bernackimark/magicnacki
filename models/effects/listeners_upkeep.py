@@ -739,11 +739,7 @@ class TheAbyss(Listener):
         your_non_art_creatures = gs.card_filter.on_player_board(p_id).non_artifact_creatures().result()
         if not your_non_art_creatures:
             return
-        if len(your_non_art_creatures) == 1:
-            target = your_non_art_creatures[0]
-            options = [CO(f'Destroy {target}', lambda: gs.pile_mgr.destroy(target, allow_regeneration=False))]
-        else:
-            options = [CO(f'Destroy {c}', lambda: gs.pile_mgr.destroy(c, False)) for c in your_non_art_creatures]
+        options = [CO(f'Destroy {c}', lambda car=c: gs.pile_mgr.destroy(car, False)) for c in your_non_art_creatures]
         gs.choice_mgr.queue(ChoiceAction(options))
 
 class TheFallen(Listener):
