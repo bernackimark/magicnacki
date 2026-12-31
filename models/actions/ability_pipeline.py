@@ -82,6 +82,10 @@ class AbilityPipeline(Action):
         if max_x < min_x:
             return False
 
+        if min_x and not self.gs.mana_pools[self.player_idx].can_pay(self.ability_cost, x_value=min_x):
+            print("Can't pay min X value")
+            return False
+
         target_spec = self.eff_spec.target_spec
         if target_spec:
             targets = target_spec.get_targets(self.gs, self.source, self.eff_spec)
