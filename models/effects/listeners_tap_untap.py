@@ -42,15 +42,15 @@ class Kudzu(Listener):
         if event.card is not s.host:
             return
         gs.pile_mgr.destroy(event.card)  # Note: this may cause the aura to be sent to the graveyard already
-        host_owner_lands = gs.card_filter.on_player_board(event.card.owner_id).lands().result()
-        if not host_owner_lands:
+        lands = gs.card_filter.in_play().lands().result()
+        if not lands:
             gs.pile_mgr.destroy(s)
             return
-        if len(host_owner_lands) == 1:
-            s.host = host_owner_lands[0]
+        if len(lands) == 1:
+            s.host = lands[0]
             s.host.auras.append(s)
             return
-        options = [CO(f'Attach {s} to {land}', lambda: self.attach(s, land)) for land in host_owner_lands]
+        options = [CO(f'Attach {s} to {land}', lambda la=land: self.attach(s, la)) for land in lands]
         gs.choice_mgr.queue(ChoiceAction(options))
 
     @staticmethod
