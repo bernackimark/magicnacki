@@ -366,11 +366,11 @@ class CF:
 
     @staticmethod
     def non_artifact_non_black_creatures():
-        return lambda gs, s: gs.card_filter.non_artifact_creatures().non_black().result()
+        return lambda gs, s: gs.card_filter.in_play().non_artifact_creatures().non_black().result()
 
     @staticmethod
     def non_artifact_non_white_creatures():
-        return lambda gs, s: gs.card_filter.non_artifact_creatures().non_white().result()
+        return lambda gs, s: gs.card_filter.in_play().non_artifact_creatures().non_white().result()
 
     @staticmethod
     def non_basic_lands():
