@@ -7,7 +7,7 @@ from models.effects.resolvers_generic import Regenerate
 from models.game_card.counter_tokens import HATCHLING, STUN, PLUS_ONE
 from models.events_all import CastResolvedEvent, UpkeepEvent, CombatEndEvent, StateBasedEvent
 from models.systems.phase import Phase
-from tests.exceptions_for_tests import OneOffError, DualLand, TokenError
+from tests.exceptions_for_tests import OneOffError, DualLand, TokenError, NeedsTestWritten
 from tests.setup_helpers import TestGame
 
 
@@ -394,6 +394,23 @@ class TestCardsT(unittest.TestCase):
     def test_time_elemental(self):
         """When TE attacks or blocks, at end of combat, sac it and it deals 5 damage to you.
         {2UU}, {T}: Return target permanent that isn't enchanted to its owner's hand."""
+        card = self.g.battlefield('time-elemental')  # 0/2
+        aura = self.g.hand('holy-strength', owner=1)
+        enchanted = self.g.battlefield('ornithopter', owner=1)
+        self.gs.mana_pools[1].add_floating('W', 1)
+        self.g.cast_and_accept(aura, enchanted, owner=1, add_lots_of_mana=False)
+        unenchanted = self.g.battlefield('merfolk-of-the-pearl-trident', owner=1)
+
+        self.g.validate_targeting(card, [unenchanted, card, aura], True)
+
+        self.g.activate_ability(card.activated_abilities[0], unenchanted)
+        self.assertIn(unenchanted, self.gs.hands[1])
+
+        self.g.next_turn()
+        self.g.combat(card, None)
+        self.gs.phase_mgr.set_phase(Phase.COMBAT_END)
+        self.assertIn(card, self.g.gy[0])
+        self.assertEqual([15, 20], self.gs.life)
 
     def test_time_vault(self):
         """This artifact enters tapped. This artifact doesn't untap during your untap step.
@@ -417,6 +434,7 @@ class TestCardsT(unittest.TestCase):
 
     def test_time_walk(self):
         """Take an extra turn after this one."""
+        raise NeedsTestWritten()
 
     def test_timetwister(self):
         """Each player shuffles their hand & graveyard into their library, then draws seven cards.
@@ -438,9 +456,34 @@ class TestCardsT(unittest.TestCase):
 
     def test_tivadars_crusade(self):
         """Destroy all Goblins."""
+        card = self.g.hand('tivadars-crusade')
+        goblin = self.g.battlefield('monss-goblin-raiders')
+        opp_goblin = self.g.battlefield('monss-goblin-raiders', owner=1)
+        non = self.g.battlefield('grizzly-bears', owner=1)
+
+        self.g.cast_and_accept(card)
+        self.assertIn(goblin, self.g.gy[0])
+        self.assertIn(opp_goblin, self.g.gy[1])
+        self.assertIn(non, self.gs.boards[1])
 
     def test_tor_wauki(self):
         """{T}: Tor Wauki deals 2 damage to target attacking or blocking creature."""
+        card = self.g.battlefield('tor-wauki')
+        attacker = self.g.battlefield('grizzly-bears')
+        blocker = self.g.battlefield('grizzly-bears', owner=1)
+        self.g.battlefield('atog')
+
+        com = self.gs.combat_mgr.create_combat(attacker)
+        com.add_blocker(blocker)
+
+        self.g.validate_targeting(card, [attacker, blocker], True)
+
+        self.g.activate_ability(card.activated_abilities[0], blocker)
+        self.assertIn(blocker, self.g.gy[1])
+
+        self.gs.combat_mgr.handle_damage_step(False)
+        self.assertIn(attacker, self.gs.boards[0])
+        self.assertTrue([20, 20], self.gs.life)
 
     def test_tormods_crypt(self):
         """{T}, Sacrifice this artifact: Exile target player's graveyard."""
