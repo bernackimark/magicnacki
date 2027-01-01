@@ -677,16 +677,6 @@ class SpiritualSanctuary(Listener):
         if gs.card_filter.on_player_board(event.active_player).plains().result():
             gs.score_mgr.increment_life(event.active_player, 1, source)
 
-class StormWorld(Listener):
-    """At the beginning of each player's upkeep, this enchantment deals X damage to that player,
-        where X is 4 minus the number of cards in their hand"""
-    listens_to = UpkeepEvent
-
-    def on_event(self, gs: GameState, source: GameCard, event: UpkeepEvent):
-        card_cnt = len(gs.pile_mgr.hands[gs.player_turn_idx])
-        if card_cnt < 4:
-            gs.apply_damage(source, 4 - card_cnt, gs.player_turn_idx)
-
 class TetravusUpkeepCreate(Listener):
     """... At your upkeep, you may remove any number of +1/+1 counters from T to create that many 1/1 colorless
     Tetravite artifact creature tokens, who each have flying and 'This token can't be enchanted.'"""
