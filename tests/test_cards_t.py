@@ -1,12 +1,13 @@
 import unittest
 
 from models.actions.ability_pipeline import AbilityPipeline
+from models.constants import KW
 from models.cost import SacCardCost, CostResult
 from models.effects.resolvers_generic import Regenerate
 from models.game_card.counter_tokens import HATCHLING, STUN, PLUS_ONE
 from models.events_all import CastResolvedEvent, UpkeepEvent, CombatEndEvent, StateBasedEvent
 from models.systems.phase import Phase
-from tests.exceptions_for_tests import OneOffError, DualLand
+from tests.exceptions_for_tests import OneOffError, DualLand, TokenError
 from tests.setup_helpers import TestGame
 
 
@@ -277,12 +278,49 @@ class TestCardsT(unittest.TestCase):
 
     def test_the_fallen(self):
         """At your upkeep, TF deals 1 damage to each opponent and planeswalker it has dealt damage to this game."""
+        card = self.g.battlefield('the-fallen')
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 20], self.gs.life)
+        self.g.combat(card, None)
+        self.assertEqual([20, 20 - card.power], self.gs.life)
+
+        self.g.next_turn()
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 20 - card.power - 1], self.gs.life)
 
     def test_the_hive(self):
         """{5}, {T}: Create a 1/1 colorless Insect artifact creature token with flying named Wasp"""
+        card = self.g.battlefield('the-hive')
+        self.g.activate_ability(card.activated_abilities[0])
+        token = self.gs.card_filter.creatures().in_play().result()[0]
+
+        if len(self.gs.card_filter.in_play().artifacts().result()) != 2:
+            raise TokenError("Token not appearing as an artifact")
+
+        self.assertEqual(2, len(self.gs.card_filter.in_play().artifacts().result()))
+        self.assertEqual((1, 1), (token.power, token.toughness))
+        self.assertIn(KW.FLYING, token.keyword_abilities)
 
     def test_the_rack(self):
         """At opp's upkeep, TR deals X damage to that player, where X is 3 minus the number of cards in their hand."""
+        self.g.clear_hands()
+        self.g.battlefield('the-rack')
+
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 20], self.gs.life)
+
+        # 2 cards in opp hand; 1 damage
+        self.g.next_turn(True)
+        self.gs.pile_mgr.draw(1, 2)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 19], self.gs.life)
+
+        # 3 cards in opp hand; 0 damage
+        self.g.next_turn()
+        self.gs.pile_mgr.draw(1)
+        self.gs.phase_mgr.set_phase(Phase.UPKEEP)
+        self.assertEqual([20, 19], self.gs.life)
 
     def test_the_tabernacle_at_pendrell_vale(self):
         """All creatures have 'At the beginning of your upkeep, pay {1} or destroy this creature'"""
@@ -311,12 +349,47 @@ class TestCardsT(unittest.TestCase):
 
     def test_thicket_basilisk(self):
         """Whenever TB combats a non-Wall creature, destroy that creature at end of combat."""
+        card = self.g.battlefield('thicket-basilisk')  # 2/4
+        wall = self.g.battlefield('wall-of-spears', owner=1)  # 2/3
+        non_wall = self.g.battlefield('war-mammoth', owner=1)  # 3/3
+
+        self.g.combat(card, wall)
+        self.assertIn(wall, self.gs.boards[1])
+
+        self.g.next_turn()
+        self.g.combat(card, non_wall)
+        self.assertIn(non_wall, self.g.gy[1])
 
     def test_thoughtlace(self):
         """Target spell or permanent becomes blue. (Mana symbols on that permanent remain unchanged.)"""
+        card = self.g.hand('thoughtlace')
+        target = self.g.battlefield('atog', owner=1)
+        ring = self.g.battlefield('sol-ring')
+
+        self.g.validate_targeting(card, [target, ring])
+
+        self.g.cast_and_accept(card, target)
+        self.assertEqual(['U'], target.colors)
+
+        card = self.g.hand('thoughtlace')
+        self.g.cast_and_accept(card, ring)
+        self.assertEqual(['U'], ring.colors)
 
     def test_throne_of_bone(self):
         """Whenever a player casts a black spell, you may pay {1}. If you do, you gain 1 life."""
+        card = self.g.battlefield('throne-of-bone')
+        non = self.g.hand('ancestral-recall', owner=1)
+        black = self.g.hand('dark-ritual', owner=1)
+        plains = self.g.battlefield('plains')
+
+        self.g.cast_and_accept(non, 1, owner=1)
+        self.assertIsNone(self.gs.pending_choice)
+
+        self.g.cast_and_accept(black, owner=1)
+        pay_1 = self.gs.pending_choice.get_actions()[0]
+        self.gs.choice_mgr.choose(pay_1)
+        self.assertTrue(plains.is_tapped)
+        self.assertEqual([21, 20], self.gs.life)
 
     def test_time_elemental(self):
         """When TE attacks or blocks, at end of combat, sac it and it deals 5 damage to you.

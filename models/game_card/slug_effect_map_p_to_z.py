@@ -34,7 +34,7 @@ from models.effects.resolvers_generic import AddCounter, DealDamage, Destroy, De
 from ..effects.listeners_state_change import GlobalSac
 from ..effects.listeners_zone_change import TawnossCoffinLTB
 from ..effects.listeners_upkeep import PowerSurge, PsychicAllergyDamage, PsychicAllergySac, RasputinDreamweaverUpkeep, \
-    RogahhOfKherKeepUpkeep, SafeHavenUpkeep, SeasonOfTheWitchUpkeep, SpiritualSanctuary, StormWorld, TheAbyss, \
+    RogahhOfKherKeepUpkeep, SafeHavenUpkeep, SeasonOfTheWitchUpkeep, SpiritualSanctuary, TheAbyss, \
     TheFallen, TheRack, TheTabernacleAtPendrellVale, VesuvanDoppelgangerUpkeep, XenicPoltergeistRelease, \
     PowerLeak, SerendibDjinn, ShapeshifterUpkeep, WormsOfTheEarthUpkeep, PrimordialOoze, TetravusUpkeepCreate, \
     TetravusUpkeepExile, WallOfTombstonesPT, YawgmothDemon
@@ -277,7 +277,8 @@ MAP: dict[str, list[EffSpec]] = {
     'the-brute': [Activated('RRR', Regenerate(), CF.host()), Spell(Pump(1, 0), CF.creatures())],
     'the-fallen': [Static(TheFallen())],
     'the-hive': [Activated('5T', CreateTokenCreature('wasp'))],
-    'the-rack': [Static(TheRack())],
+    'the-rack': [GenTrig(On(UpkeepEvent).where(EC().is_opp_turn().hand_size_less_than(CF.opp(), 3)).
+                          then(DealDamage(amt_func=AmtF.t_hand_size_lt(3), to=CF.in_turn_player())))],
     'the-tabernacle-at-pendrell-vale': [Static(TheTabernacleAtPendrellVale())],
     'the-wretched': [Triggered(TheWretched())],
     'thicket-basilisk': [GenTrig(On(CombatEndEvent).where(EC().self_is_combatant()).
